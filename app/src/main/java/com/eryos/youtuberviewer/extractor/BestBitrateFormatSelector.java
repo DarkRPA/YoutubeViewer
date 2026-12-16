@@ -1,0 +1,154 @@
+package com.eryos.youtuberviewer.extractor;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Elige los streams de mayor calidad que el dispositivo puede reproducir.
+ *
+ * Criterios para el vídeo, en orden:
+ * <ol>
+ *     <li>Mayor resolución sin superar el máximo configurado (por defecto 1080p)</li>
+ *     <li>Mayor tasa de fotogramas</li>
+ *     <li>Códec preferido por el usuario, si lo hay</li>
+ *     <li>Códec más eficiente (AV1 &gt; VP9 &gt; AVC) entre los que el dispositivo decodifica por hardware</li>
+ *     <li>Mayor bitrate</li>
+ * </ol>
+ * Para el audio: pista original del vídeo (no doblada) y después mayor bitrate.
+ */
+public class BestBitrateFormatSelector {
+
+    private static final String DYNAMIC_RANGE_SDR = "SDR";
+
+    private final int maxHeight;
+    private final Set<VideoCodecFamily> playableCodecs;
+    private final VideoCodecFamily preferredCodec;
+
+    /**
+     * @param maxHeight Altura máxima permitida (por ejemplo 1080)
+     * @param playableCodecs Códecs que el dispositivo puede decodificar con fluidez
+     * @param preferredCodec Códec preferido por el usuario o null para elección automática
+     */
+    public BestBitrateFormatSelector(int maxHeight, Set<VideoCodecFamily> playableCodecs, VideoCodecFamily preferredCodec) {
+        this.maxHeight = maxHeight;
+        this.playableCodecs = playableCodecs;
+        this.preferredCodec = preferredCodec;
+    }
+
+    /**
+     * @param streamInfo Información del vídeo obtenida con yt-dlp
+     * @return Streams elegidos o null si no hay ningún formato reproducible
+     */
+    public SelectedStreams select(StreamInfo streamInfo) {
+        List<StreamFormat> formats = streamInfo.getFormatsOrEmpty();
+        StreamFormat bestVideo = selectBestVideoOnly(formats);
+        StreamFormat bestAudio = selectBestAudio(formats);
+        if (bestVideo != null && bestAudio != null) return new SelectedStreams(bestVideo, bestAudio);
+
+        StreamFormat bestCombined = selectBestCombined(formats);
+        if (bestCombined != null) return new SelectedStreams(bestCombined, null);
+        return null;
+    }
+
+    /**
+     * @param formats Todos los formatos del vídeo
+     * @return El mejor formato solo-vídeo que cumple las restricciones o null
+     */
+    StreamFormat selectBestVideoOnly(List<StreamFormat> formats) {
+        List<StreamFormat> candidates = new ArrayList<>();
+        for (StreamFormat format : formats) {
+            if (!format.isVideoOnly() || !format.isDirectHttps()) continue;
+            if (format.getHeightOrZero() > maxHeight) continue;
+            if (!playableCodecs.contains(format.getVideoCodecFamily())) continue;
+            if (format.dynamicRange != null && !DYNAMIC_RANGE_SDR.equals(format.dynamicRange)) continue;
+            candidates.add(format);
+        }
+        if (candidates.isEmpty()) return null;
+        return Collections.max(candidates, new VideoQualityComparator());
+    }
+
+    /**
+     * @param formats Todos los formatos del vídeo
+     * @return El mejor formato solo-audio o null
+     */
+    StreamFormat selectBestAudio(List<StreamFormat> formats) {
+        List<StreamFormat> candidates = new ArrayList<>();
+        for (StreamFormat format : formats) {
+            if (!format.isAudioOnly() || !format.isDirectHttps()) continue;
+            // Las variantes con compresión de rango dinámico (DRC) reducen la calidad
+            if (format.formatId != null && format.formatId.contains("drc")) continue;
+            candidates.add(format);
+        }
+        if (candidates.isEmpty()) return null;
+        return Collections.max(candidates, new AudioQualityComparator());
+    }
+
+    /**
+     * Respaldo para vídeos sin streams DASH: formato con vídeo y audio en el mismo fichero.
+     */
+    private StreamFormat selectBestCombined(List<StreamFormat> formats) {
+        StreamFormat best = null;
+        for (StreamFormat format : formats) {
+            boolean combined = !format.isVideoOnly() && !format.isAudioOnly()
+                    && !StreamFormat.NO_CODEC.equals(format.vcodec) && format.vcodec != null;
+            if (!combined || !format.isDirectHttps() || format.getHeightOrZero() > maxHeight) continue;
+            if (best == null || format.getHeightOrZero() > best.getHeightOrZero()) best = format;
+        }
+        return best;
+    }
+
+    /**
+     * Ordena formatos de vídeo de peor a mejor según los criterios de la clase.
+     */
+    private class VideoQualityComparator implements Comparator<StreamFormat> {
+        @Override
+        public int compare(StreamFormat first, StreamFormat second) {
+            int byHeight = Integer.compare(first.getHeightOrZero(), second.getHeightOrZero());
+            if (byHeight != 0) return byHeight;
+
+            int byFps = Double.compare(fpsOrZero(first), fpsOrZero(second));
+            if (byFps != 0) return byFps;
+
+            int byPreference = Boolean.compare(isPreferredCodec(first), isPreferredCodec(second));
+            if (byPreference != 0) return byPreference;
+
+            int byEfficiency = Integer.compare(first.getVideoCodecFamily().getCompressionEfficiencyRank(),
+                    second.getVideoCodecFamily().getCompressionEfficiencyRank());
+            if (byEfficiency != 0) return byEfficiency;
+
+            return Double.compare(first.getTotalBitrateOrZero(), second.getTotalBitrateOrZero());
+        }
+
+        private boolean isPreferredCodec(StreamFormat format) {
+            return preferredCodec != null && format.getVideoCodecFamily() == preferredCodec;
+        }
+
+        private double fpsOrZero(StreamFormat format) {
+            return format.fps == null ? 0 : format.fps;
+        }
+    }
+
+    /**
+     * Ordena formatos de audio de peor a mejor: primero la pista original, después el bitrate.
+     */
+    private static class AudioQualityComparator implements Comparator<StreamFormat> {
+        @Override
+        public int compare(StreamFormat first, StreamFormat second) {
+            int byLanguage = Integer.compare(languagePreferenceOf(first), languagePreferenceOf(second));
+            if (byLanguage != 0) return byLanguage;
+            return Double.compare(audioBitrateOf(first), audioBitrateOf(second));
+        }
+
+        private int languagePreferenceOf(StreamFormat format) {
+            return format.languagePreference == null ? -1 : format.languagePreference;
+        }
+
+        private double audioBitrateOf(StreamFormat format) {
+            if (format.abr != null) return format.abr;
+            return format.getTotalBitrateOrZero();
+        }
+    }
+}

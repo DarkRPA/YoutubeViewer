@@ -1,0 +1,88 @@
+package com.eryos.youtuberviewer.extractor;
+
+import com.google.gson.annotations.SerializedName;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Un formato (stream) de un vídeo tal y como lo describe {@code yt-dlp --dump-json}.
+ */
+public class StreamFormat {
+
+    public static final String NO_CODEC = "none";
+
+    @SerializedName("format_id")
+    public String formatId;
+    public String url;
+    public String ext;
+    public String protocol;
+    public String vcodec;
+    public String acodec;
+    public Integer width;
+    public Integer height;
+    public Double fps;
+    /** Bitrate total en kbit/s. */
+    public Double tbr;
+    /** Bitrate de audio en kbit/s. */
+    public Double abr;
+    @SerializedName("dynamic_range")
+    public String dynamicRange;
+    @SerializedName("language_preference")
+    public Integer languagePreference;
+    @SerializedName("format_note")
+    public String formatNote;
+    @SerializedName("http_headers")
+    public Map<String, String> httpHeaders = new HashMap<>();
+
+    /**
+     * @return true si el formato solo contiene vídeo (stream DASH separado)
+     */
+    public boolean isVideoOnly() {
+        return hasCodec(vcodec) && !hasCodec(acodec);
+    }
+
+    /**
+     * @return true si el formato solo contiene audio
+     */
+    public boolean isAudioOnly() {
+        return hasCodec(acodec) && !hasCodec(vcodec);
+    }
+
+    /**
+     * @return true si el stream se sirve por HTTPS directo (reproducible y descargable sin manifiestos)
+     */
+    public boolean isDirectHttps() {
+        return "https".equals(protocol) && url != null;
+    }
+
+    /**
+     * @return Familia del códec de vídeo
+     */
+    public VideoCodecFamily getVideoCodecFamily() {
+        return VideoCodecFamily.fromYtDlpCodec(vcodec);
+    }
+
+    /**
+     * @return Bitrate total o 0 si yt-dlp no lo informa
+     */
+    public double getTotalBitrateOrZero() {
+        return tbr == null ? 0 : tbr;
+    }
+
+    /**
+     * @return Altura en píxeles o 0 si se desconoce
+     */
+    public int getHeightOrZero() {
+        return height == null ? 0 : height;
+    }
+
+    private static boolean hasCodec(String codec) {
+        return codec != null && !codec.isEmpty() && !NO_CODEC.equals(codec);
+    }
+
+    @Override
+    public String toString() {
+        return formatId + " " + getHeightOrZero() + "p " + vcodec + "/" + acodec + " " + Math.round(getTotalBitrateOrZero()) + "kbps";
+    }
+}

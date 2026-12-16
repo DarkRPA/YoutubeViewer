@@ -25,7 +25,7 @@ desactivable en Ajustes.
 ## Fases
 1. Esqueleto — HECHO
 2. AdBlock — HECHO
-3. yt-dlp + runtime JS — pendiente
+3. yt-dlp + runtime JS — HECHO
 4. Reproductor nativo — pendiente
 5. SponsorBlock — pendiente
 6. Descargas — pendiente
@@ -53,3 +53,15 @@ desactivable en Ajustes.
   `addDocumentStartJavaScript` y reinyección en onPageStarted/Finished.
 - `YoutubeWebViewClient.shouldInterceptRequest` devuelve respuesta vacía para peticiones bloqueadas.
 - Tests: `AdBlockEngineTest` (7 tests, pasan).
+
+### Fase 3 — yt-dlp
+- youtubedl-android 0.18.1 trae yt-dlp 2025.11.12 (con `yt_dlp_ejs`), Python, ffmpeg y **QuickJS** (`libqjs.so`);
+  la librería ya añade `--js-runtimes quickjs:...` y `--ffmpeg-location` sola. No hace falta empaquetar runtime JS.
+- `YtDlpRuntime.ensureInitialized` (hilo de fondo), `YtDlpStreamExtractor.extract(videoId)` → `--dump-json` parseado
+  con Gson a `StreamInfo/StreamFormat`, caché `ExtractionCache` (4 h, 30 entradas).
+- `YoutubeCookieExporter`: cookies del WebView → fichero Netscape para `--cookies` (ajuste `share_session_with_ytdlp`).
+  Con cuenta Premium, yt-dlp puede ver el formato Premium (616, m3u8) — aún no se reproduce (solo https directo).
+- `BestBitrateFormatSelector`: ≤ altura máx., más fps, códec preferido, AV1>VP9>AVC con decodificador HW
+  (`HardwareCodecSupport`), mayor bitrate; excluye HDR; audio pista original sin DRC y mayor abr.
+- `settings/AppPreferences`: claves y valores por defecto de todos los ajustes.
+- Tests: `BestBitrateFormatSelectorTest` (6, pasan).

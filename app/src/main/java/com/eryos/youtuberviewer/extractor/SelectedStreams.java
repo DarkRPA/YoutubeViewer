@@ -1,0 +1,47 @@
+package com.eryos.youtuberviewer.extractor;
+
+/**
+ * Pareja de streams elegida para reproducir: vídeo (puede incluir audio si es un formato combinado)
+ * y, opcionalmente, un stream de audio separado.
+ */
+public class SelectedStreams {
+
+    private final StreamFormat videoFormat;
+    private final StreamFormat audioFormat;
+
+    /**
+     * @param videoFormat Formato de vídeo
+     * @param audioFormat Formato de audio separado o null si el vídeo ya incluye audio
+     */
+    public SelectedStreams(StreamFormat videoFormat, StreamFormat audioFormat) {
+        this.videoFormat = videoFormat;
+        this.audioFormat = audioFormat;
+    }
+
+    public StreamFormat getVideoFormat() {
+        return videoFormat;
+    }
+
+    public StreamFormat getAudioFormat() {
+        return audioFormat;
+    }
+
+    /**
+     * @return true si el audio viene en un stream independiente que hay que mezclar
+     */
+    public boolean hasSeparateAudio() {
+        return audioFormat != null;
+    }
+
+    /**
+     * @return Descripción legible para la superposición de depuración del reproductor
+     */
+    public String describe() {
+        String description = "Vídeo: " + videoFormat;
+        if (audioFormat != null) {
+            description += "\nAudio: " + audioFormat.formatId + " " + audioFormat.acodec + " "
+                    + Math.round(audioFormat.abr == null ? 0 : audioFormat.abr) + "kbps";
+        }
+        return description;
+    }
+}
