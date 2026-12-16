@@ -413,3 +413,18 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 - "Los Shorts se cargan como vídeos normales": los que llegan en `lockupViewModel`/`videoRenderer` y solo se distinguen
   por `reelWatchEndpoint` ahora se marcan como Shorts (con sequenceParams) → abren el reproductor vertical. Los enlaces
   compartidos `/shorts/ID` también (`VideoNavigator.openSingleShort`). Test añadido; smoke test real OK.
+
+### v2-20 — Diagnóstico con logs del usuario: 403 de la vía rápida y RYD bloqueado por DNS (HECHO, sin verificar en móvil)
+- Log del usuario: vía rápida → `HTTP 403` en googlevideo. RYD → `returnyoutubedislikeapi.com/0.0.0.0`: el DNS del
+  dispositivo/red bloquea el dominio (DoH de Cloudflare lo resuelve bien: 188.114.96.5 / 188.114.97.5).
+- `network/Ipv4PreferringDns` + `HttpClients.fastPathClient()`: la petición player de la vía rápida y la descarga de sus
+  streams (`OkHttpDataSource`, media3-datasource-okhttp) usan el mismo cliente solo-IPv4 (la URL va ligada a la IP,
+  equivalente a `yt-dlp --force-ipv4`). Los streams de yt-dlp siguen con DefaultHttpDataSource.
+  `SelectedStreams.isFromFastPath` decide qué fuente usar.
+- Respaldo HLS (WatchActivity): si los formatos directos de la vía rápida dan error HTTP, se reintenta con su
+  `hlsManifestUrl` (`StreamInfo.copyWithOnlyHls`) antes de caer a yt-dlp. El log indica si la URL estaba ligada a
+  IPv4 o IPv6 (`StreamFormat.describeBoundIpFamily`).
+- RYD: `BlockedDomainFallbackDns` (si el sistema devuelve 0.0.0.0/::, resuelve con DNS sobre HTTPS de Cloudflare,
+  okhttp-dnsoverhttps) vía `HttpClients.blockedDomainResistantClient()`. Solo para ese dominio.
+- PENDIENTE: respaldo HLS en Shorts; tests unitarios de `Ipv4PreferringDns`, `BlockedDomainFallbackDns` y
+  `copyWithOnlyHls`; lint; prueba en dispositivo (pedir log nuevo con "URL ligada a …").

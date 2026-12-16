@@ -8,6 +8,7 @@ public class SelectedStreams {
 
     private final StreamFormat videoFormat;
     private final StreamFormat audioFormat;
+    private boolean fromFastPath;
 
     /**
      * @param videoFormat Formato de vídeo
@@ -38,6 +39,18 @@ public class SelectedStreams {
      */
     public boolean isHls() {
         return videoFormat.isHls();
+    }
+
+    /**
+     * @return true si los streams vienen de la vía rápida: deben descargarse con el mismo cliente (IPv4)
+     *         con el que se pidieron
+     */
+    public boolean isFromFastPath() {
+        return fromFastPath;
+    }
+
+    void setFromFastPath(boolean fromFastPath) {
+        this.fromFastPath = fromFastPath;
     }
 
     /**

@@ -31,6 +31,46 @@ public class StreamInfo {
     public boolean resolvedByFastPath;
 
     /**
+     * @return true si incluye la lista HLS maestra de la vía rápida (respaldo si sus formatos directos dan 403)
+     */
+    public boolean hasHlsFallback() {
+        if (!resolvedByFastPath) return false;
+        for (StreamFormat format : getFormatsOrEmpty()) {
+            if (format.isHls()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * @return true si los únicos formatos son HLS (ya se está usando el respaldo HLS)
+     */
+    public boolean isHlsOnly() {
+        for (StreamFormat format : getFormatsOrEmpty()) {
+            if (!format.isHls()) return false;
+        }
+        return !getFormatsOrEmpty().isEmpty();
+    }
+
+    /**
+     * Copia con solo los formatos HLS (mismos datos y subtítulos), para reintentar por HLS.
+     */
+    public StreamInfo copyWithOnlyHls() {
+        StreamInfo copy = new StreamInfo();
+        copy.id = id;
+        copy.title = title;
+        copy.uploader = uploader;
+        copy.thumbnail = thumbnail;
+        copy.duration = duration;
+        copy.subtitles = subtitles;
+        copy.automaticCaptions = automaticCaptions;
+        copy.resolvedByFastPath = resolvedByFastPath;
+        for (StreamFormat format : getFormatsOrEmpty()) {
+            if (format.isHls()) copy.formats.add(format);
+        }
+        return copy;
+    }
+
+    /**
      * @return Lista de formatos, nunca null
      */
     public List<StreamFormat> getFormatsOrEmpty() {

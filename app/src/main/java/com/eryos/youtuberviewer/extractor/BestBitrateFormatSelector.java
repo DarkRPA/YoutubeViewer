@@ -44,6 +44,12 @@ public class BestBitrateFormatSelector {
      * @return Streams elegidos o null si no hay ningún formato reproducible
      */
     public SelectedStreams select(StreamInfo streamInfo) {
+        SelectedStreams selected = selectIgnoringOrigin(streamInfo);
+        if (selected != null) selected.setFromFastPath(streamInfo.resolvedByFastPath);
+        return selected;
+    }
+
+    private SelectedStreams selectIgnoringOrigin(StreamInfo streamInfo) {
         List<StreamFormat> formats = streamInfo.getFormatsOrEmpty();
         StreamFormat bestVideo = selectBestVideoOnly(formats);
         StreamFormat bestAudio = selectBestAudio(formats);

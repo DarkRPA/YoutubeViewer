@@ -500,8 +500,19 @@ public class WatchActivity extends AppCompatActivity {
     private void handlePlaybackError(PlaybackException error) {
         boolean isHttpError = PlaybackErrors.isHttpError(error);
         boolean streamFromFastPath = currentStreamInfo != null && currentStreamInfo.resolvedByFastPath;
-        Log.w(TAG, "Error de reproducción en " + videoId + " (" + (streamFromFastPath ? "vía rápida" : "yt-dlp") + "): "
-                + PlaybackErrors.describe(error), error);
+        String boundIp = currentStreamInfo == null || session.getQualityController() == null
+                || session.getQualityController().getCurrentStreams() == null ? "desconocida"
+                : session.getQualityController().getCurrentStreams().getVideoFormat().describeBoundIpFamily();
+        Log.w(TAG, "Error de reproducción en " + videoId + " (" + (streamFromFastPath ? "vía rápida" : "yt-dlp")
+                + ", URL ligada a " + boundIp + "): " + PlaybackErrors.describe(error), error);
+
+        // Si los formatos directos de la vía rápida dan error, se prueba su lista HLS (no exige token anti-bots)
+        if (isHttpError && streamFromFastPath && currentStreamInfo.hasHlsFallback() && !currentStreamInfo.isHlsOnly()) {
+            Log.i(TAG, "Reintentando " + videoId + " por HLS de la vía rápida");
+            currentStreamInfo = currentStreamInfo.copyWithOnlyHls();
+            session.playStreams(currentStreamInfo, player.getCurrentPosition(), true);
+            return;
+        }
 
         // Si la descarga de un stream de la vía rápida falla, se pasa a yt-dlp sin que el usuario lo note
         if (isHttpError && streamFromFastPath && !fellBackToYtDlp) {

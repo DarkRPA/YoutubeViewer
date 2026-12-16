@@ -1,10 +1,10 @@
 package com.eryos.youtuberviewer.ryd;
 
+import com.eryos.youtuberviewer.network.HttpClients;
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
 import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -27,10 +27,8 @@ public class ReturnYouTubeDislikeClient {
     private static final String BROWSER_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
-    private final OkHttpClient httpClient = new OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build();
+    /** Resiste a filtros de DNS que bloquean el dominio (ver {@link HttpClients#blockedDomainResistantClient()}). */
+    private final OkHttpClient httpClient = HttpClients.blockedDomainResistantClient();
     private final Gson gson = new Gson();
 
     /**

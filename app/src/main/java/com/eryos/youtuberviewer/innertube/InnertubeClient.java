@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.eryos.youtuberviewer.network.HttpClients;
+
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -61,6 +63,7 @@ public class InnertubeClient {
     }
 
     private final OkHttpClient httpClient;
+    private final OkHttpClient fastPathHttpClient;
     private final CookieProvider cookieProvider;
     private final ClientConfigStore configStore;
     private ClientConfig clientConfig;
@@ -79,6 +82,7 @@ public class InnertubeClient {
         this.cookieProvider = cookieProvider;
         this.configStore = configStore;
         this.httpClient = httpClient;
+        this.fastPathHttpClient = HttpClients.fastPathClient();
     }
 
     /** Página de exploración por identificador (FEwhat_to_watch = inicio, FEsubscriptions = suscripciones). */
@@ -149,7 +153,8 @@ public class InnertubeClient {
                 .post(RequestBody.create(body.toString(), JSON_MEDIA_TYPE))
                 .header("User-Agent", clientConfig.userAgent)
                 .build();
-        try (Response response = httpClient.newCall(request).execute()) {
+        // Mismo cliente (solo IPv4) que descargará el stream: la URL queda ligada a esa IP
+        try (Response response = fastPathHttpClient.newCall(request).execute()) {
             ResponseBody responseBody = response.body();
             if (!response.isSuccessful() || responseBody == null) {
                 throw new IOException("Innertube player respondió HTTP " + response.code());

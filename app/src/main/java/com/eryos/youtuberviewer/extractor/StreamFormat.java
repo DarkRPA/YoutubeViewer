@@ -64,6 +64,19 @@ public class StreamFormat {
     }
 
     /**
+     * Para diagnóstico: indica a qué familia de IP está ligada la URL (parámetro {@code ip=} de googlevideo).
+     * @return "IPv6", "IPv4" o "desconocida"
+     */
+    public String describeBoundIpFamily() {
+        if (url == null) return "desconocida";
+        int start = url.indexOf("ip=");
+        if (start < 0) return "desconocida";
+        int end = url.indexOf('&', start);
+        String ip = url.substring(start + 3, end < 0 ? url.length() : end);
+        return ip.contains(":") || ip.contains("%3A") ? "IPv6" : "IPv4";
+    }
+
+    /**
      * @return Familia del códec de vídeo
      */
     public VideoCodecFamily getVideoCodecFamily() {
