@@ -101,6 +101,19 @@ public class BestBitrateFormatSelectorTest {
     }
 
     @Test
+    public void verticalShortAt1080x1920CountsAs1080p() {
+        StreamInfo verticalShort = new Gson().fromJson("{\"id\":\"short\",\"formats\":["
+                + "{\"format_id\":\"137\",\"url\":\"https://x/137\",\"protocol\":\"https\",\"vcodec\":\"avc1.640028\","
+                + "\"acodec\":\"none\",\"width\":1080,\"height\":1920,\"fps\":30,\"tbr\":3000}"
+                + ",{\"format_id\":\"136\",\"url\":\"https://x/136\",\"protocol\":\"https\",\"vcodec\":\"avc1.4d401f\","
+                + "\"acodec\":\"none\",\"width\":720,\"height\":1280,\"fps\":30,\"tbr\":1500}"
+                + "," + format("140", "https", "none", "mp4a.40.2", null, null, 129, 129.0, 10, null)
+                + "]}", StreamInfo.class);
+        SelectedStreams selected = new BestBitrateFormatSelector(1080, EnumSet.of(VideoCodecFamily.AVC), null).select(verticalShort);
+        assertEquals("137", selected.getVideoFormat().formatId);
+    }
+
+    @Test
     public void livestreamFallsBackToBestHlsVariant() {
         StreamInfo live = new Gson().fromJson("{\"id\":\"live\",\"formats\":["
                 + format("93", "m3u8_native", "avc1.4D401E", "mp4a.40.2", 360, 30, 900, null, null, "SDR")

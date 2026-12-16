@@ -64,10 +64,11 @@ public class BestBitrateFormatSelector {
         StreamFormat best = null;
         for (StreamFormat format : formats) {
             if (!format.isHls() || StreamFormat.NO_CODEC.equals(format.vcodec)) continue;
-            if (format.getHeightOrZero() > maxHeight) continue;
-            if (best == null || format.getHeightOrZero() > best.getHeightOrZero()
-                    || format.getHeightOrZero() == best.getHeightOrZero()
-                    && format.getTotalBitrateOrZero() > best.getTotalBitrateOrZero()) {
+            if (format.getResolution() > maxHeight) continue;
+            boolean higherResolution = best == null || format.getResolution() > best.getResolution();
+            boolean sameResolutionHigherBitrate = best != null && format.getResolution() == best.getResolution()
+                    && format.getTotalBitrateOrZero() > best.getTotalBitrateOrZero();
+            if (higherResolution || sameResolutionHigherBitrate) {
                 best = format;
             }
         }
@@ -82,7 +83,7 @@ public class BestBitrateFormatSelector {
         List<StreamFormat> candidates = new ArrayList<>();
         for (StreamFormat format : formats) {
             if (!format.isVideoOnly() || !format.isDirectHttps()) continue;
-            if (format.getHeightOrZero() > maxHeight) continue;
+            if (format.getResolution() > maxHeight) continue;
             if (!playableCodecs.contains(format.getVideoCodecFamily())) continue;
             if (format.dynamicRange != null && !DYNAMIC_RANGE_SDR.equals(format.dynamicRange)) continue;
             candidates.add(format);
@@ -115,8 +116,8 @@ public class BestBitrateFormatSelector {
         for (StreamFormat format : formats) {
             boolean combined = !format.isVideoOnly() && !format.isAudioOnly()
                     && !StreamFormat.NO_CODEC.equals(format.vcodec) && format.vcodec != null;
-            if (!combined || !format.isDirectHttps() || format.getHeightOrZero() > maxHeight) continue;
-            if (best == null || format.getHeightOrZero() > best.getHeightOrZero()) best = format;
+            if (!combined || !format.isDirectHttps() || format.getResolution() > maxHeight) continue;
+            if (best == null || format.getResolution() > best.getResolution()) best = format;
         }
         return best;
     }
@@ -127,7 +128,7 @@ public class BestBitrateFormatSelector {
     private class VideoQualityComparator implements Comparator<StreamFormat> {
         @Override
         public int compare(StreamFormat first, StreamFormat second) {
-            int byHeight = Integer.compare(first.getHeightOrZero(), second.getHeightOrZero());
+            int byHeight = Integer.compare(first.getResolution(), second.getResolution());
             if (byHeight != 0) return byHeight;
 
             int byFps = Double.compare(fpsOrZero(first), fpsOrZero(second));

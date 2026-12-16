@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/shorts_pager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical" />
+
+    <FrameLayout
+        android:id="@+id/shorts_initial_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/surface_dark">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/shorts_initial_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminate="true" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/shorts_message"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="32dp"
+        android:textColor="@color/on_surface_variant_dark"
+        android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/shorts_back_button"
+        style="@style/YoutuberViewer.PlayerIconButton"
+        android:layout_margin="8dp"
+        android:contentDescription="@string/player_back"
+        android:src="@drawable/ic_arrow_back"
+        android:visibility="gone" />
+</FrameLayout>

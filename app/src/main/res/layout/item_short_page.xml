@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <ImageView
+        android:id="@+id/short_page_thumbnail"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <FrameLayout
+        android:id="@+id/short_page_player_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/short_page_loading_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/short_page_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminate="true" />
+    </FrameLayout>
+
+    <ImageView
+        android:id="@+id/short_page_paused_icon"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="center"
+        android:alpha="0"
+        android:background="@drawable/bg_short_action"
+        android:importantForAccessibility="no"
+        android:padding="16dp"
+        android:src="@drawable/ic_play"
+        app:tint="@android:color/white" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_short_bottom_scrim"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="64dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="20dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/short_page_channel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:shadowColor="#99000000"
+                android:shadowRadius="4"
+                android:textColor="@android:color/white"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/short_page_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:shadowColor="#99000000"
+                android:shadowRadius="4"
+                android:textColor="@android:color/white"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/short_page_like"
+                style="@style/YoutuberViewer.ShortAction"
+                android:contentDescription="@string/short_likes"
+                android:src="@drawable/ic_thumb_up" />
+
+            <TextView
+                android:id="@+id/short_page_like_count"
+                style="@style/YoutuberViewer.ShortActionLabel" />
+
+            <ImageButton
+                android:id="@+id/short_page_dislike"
+                style="@style/YoutuberViewer.ShortAction"
+                android:contentDescription="@string/short_dislikes"
+                android:src="@drawable/ic_thumb_down" />
+
+            <TextView
+                android:id="@+id/short_page_dislike_count"
+                style="@style/YoutuberViewer.ShortActionLabel" />
+
+            <ImageButton
+                android:id="@+id/short_page_comments"
+                style="@style/YoutuberViewer.ShortAction"
+                android:contentDescription="@string/comments_title"
+                android:src="@drawable/ic_comments" />
+
+            <TextView
+                style="@style/YoutuberViewer.ShortActionLabel"
+                android:text="@string/comments_title" />
+
+            <ImageButton
+                android:id="@+id/short_page_share"
+                style="@style/YoutuberViewer.ShortAction"
+                android:contentDescription="@string/action_share"
+                android:src="@drawable/ic_share" />
+
+            <TextView
+                style="@style/YoutuberViewer.ShortActionLabel"
+                android:text="@string/action_share" />
+
+            <ImageButton
+                android:id="@+id/short_page_download"
+                style="@style/YoutuberViewer.ShortAction"
+                android:contentDescription="@string/action_download_short"
+                android:src="@drawable/ic_download" />
+
+            <TextView
+                style="@style/YoutuberViewer.ShortActionLabel"
+                android:text="@string/action_download_short" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

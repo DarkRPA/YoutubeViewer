@@ -1,0 +1,466 @@
+package com.eryos.youtuberviewer.ui.shorts;
+
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+import androidx.viewpager2.widget.ViewPager2;
+
+import com.eryos.youtuberviewer.R;
+import com.eryos.youtuberviewer.browser.YoutubeUrls;
+import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
+import com.eryos.youtuberviewer.extractor.BestBitrateFormatSelector;
+import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
+import com.eryos.youtuberviewer.extractor.SelectedStreams;
+import com.eryos.youtuberviewer.extractor.StreamInfo;
+import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
+import com.eryos.youtuberviewer.innertube.YoutubeRepository;
+import com.eryos.youtuberviewer.innertube.model.FeedPage;
+import com.eryos.youtuberviewer.innertube.model.VideoItem;
+import com.eryos.youtuberviewer.innertube.model.WatchPage;
+import com.eryos.youtuberviewer.player.StreamMediaSourceFactory;
+import com.eryos.youtuberviewer.ryd.ReturnYouTubeDislikeClient;
+import com.eryos.youtuberviewer.ryd.VideoVotes;
+import com.eryos.youtuberviewer.settings.AppPreferences;
+import com.eryos.youtuberviewer.ui.BackgroundTask;
+import com.eryos.youtuberviewer.ui.watch.CommentsPanelController;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Lógica del reproductor vertical de Shorts, compartida por la pestaña Shorts y la pantalla que se abre
+ * desde una estantería:
+ * <ul>
+ *     <li>Un único ExoPlayer y un único PlayerView que se mueven a la página visible.</li>
+ *     <li>Se pre-extraen con yt-dlp los {@value #PREFETCH_AHEAD} Shorts siguientes para que al deslizar
+ *     empiecen al instante.</li>
+ *     <li>Al acercarse al final se pide la continuación de la secuencia.</li>
+ * </ul>
+ */
+@OptIn(markerClass = UnstableApi.class)
+public class ShortsPagerController {
+
+    private static final String TAG = "ShortsPager";
+    private static final int PREFETCH_AHEAD = 2;
+    private static final int LOAD_MORE_THRESHOLD = 3;
+
+    /** Avisos al contenedor (fragmento o actividad). */
+    public interface Host {
+        /** Se ha terminado de cargar la primera página (o ha fallado). */
+        void onInitialLoadFinished(boolean success, String errorMessage);
+    }
+
+    private final Context context;
+    private final Host host;
+    private final ViewPager2 pager;
+    private final List<ShortItemState> items = new ArrayList<>();
+    private final ShortsPageAdapter adapter;
+    private final ExoPlayer player;
+    private final PlayerView playerView;
+    private final YtDlpStreamExtractor streamExtractor;
+    private final YoutubeRepository repository;
+    private final AppPreferences preferences;
+    private final Set<String> knownVideoIds = new HashSet<>();
+    private final List<BackgroundTask<?>> runningTasks = new ArrayList<>();
+    /** yt-dlp arranca un proceso Python por extracción: se hacen de una en una para no saturar la memoria. */
+    private final ExecutorService extractionExecutor = Executors.newSingleThreadExecutor();
+
+    private int currentPosition = -1;
+    private String continuationToken;
+    private boolean loadingMore;
+    private boolean active = true;
+
+    public ShortsPagerController(Context context, ViewPager2 pager, Host host) {
+        this.context = context;
+        this.pager = pager;
+        this.host = host;
+        this.streamExtractor = new YtDlpStreamExtractor(context);
+        this.repository = YoutubeRepository.getInstance(context);
+        this.preferences = new AppPreferences(context);
+
+        this.player = new ExoPlayer.Builder(context).build();
+        player.setRepeatMode(Player.REPEAT_MODE_ONE);
+        player.addListener(new FirstFrameListener());
+
+        this.playerView = (PlayerView) LayoutInflater.from(context).inflate(R.layout.view_shorts_player, null, false);
+        playerView.setPlayer(player);
+        playerView.setUseController(false);
+        playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+
+        this.adapter = new ShortsPageAdapter(items, new PageActionsHandler());
+        pager.setAdapter(adapter);
+        pager.setOffscreenPageLimit(1);
+        pager.registerOnPageChangeCallback(new PageChangeListener());
+    }
+
+    /**
+     * Carga la secuencia de la pestaña Shorts (semilla del inicio o de una búsqueda).
+     */
+    public void loadInitialFeed() {
+        runningTasks.add(new InitialFeedTask().start());
+    }
+
+    /**
+     * Empieza por unos Shorts ya conocidos (los de una estantería) y continúa con la secuencia del pulsado.
+     * @param initialItems Shorts a mostrar primero (el primero es el pulsado)
+     */
+    public void startWith(List<VideoItem> initialItems) {
+        appendItems(initialItems);
+        if (!initialItems.isEmpty()) continuationToken = initialItems.get(0).shortsSequenceParams;
+        host.onInitialLoadFinished(!items.isEmpty(), null);
+        if (!items.isEmpty()) onPageShown(0);
+    }
+
+    /** La pantalla deja de verse (pestaña oculta o actividad en segundo plano). */
+    public void pause() {
+        active = false;
+        player.pause();
+    }
+
+    /** La pantalla vuelve a verse. */
+    public void resume() {
+        active = true;
+        if (currentPosition >= 0 && items.get(currentPosition).streamInfo != null) player.play();
+    }
+
+    /** Libera el reproductor y cancela las tareas. */
+    public void release() {
+        for (BackgroundTask<?> task : runningTasks) task.cancel();
+        extractionExecutor.shutdownNow();
+        player.release();
+    }
+
+    private void appendItems(List<VideoItem> newItems) {
+        int insertPosition = items.size();
+        int added = 0;
+        for (VideoItem item : newItems) {
+            if (!knownVideoIds.add(item.videoId)) continue;
+            items.add(new ShortItemState(item));
+            added++;
+        }
+        if (added > 0) adapter.notifyItemRangeInserted(insertPosition, added);
+    }
+
+    /**
+     * Se muestra una página: se mueve el reproductor a ella, se reproduce (o se extrae) y se precargan las siguientes.
+     */
+    private void onPageShown(int position) {
+        if (position < 0 || position >= items.size()) return;
+        currentPosition = position;
+        player.stop();
+        attachPlayerViewTo(position);
+
+        ShortItemState state = items.get(position);
+        if (state.streamInfo != null) {
+            play(state);
+        } else {
+            extract(position);
+        }
+        if (state.votes == null) runningTasks.add(new VotesTask(position).start());
+        for (int offset = 1; offset <= PREFETCH_AHEAD; offset++) extract(position + offset);
+        if (position >= items.size() - LOAD_MORE_THRESHOLD) loadMore();
+    }
+
+    private void attachPlayerViewTo(int position) {
+        ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(position);
+        if (holder == null) {
+            // La página aún no está creada: se reintenta tras el siguiente pase de layout
+            pager.post(new AttachPlayerLater(position));
+            return;
+        }
+        ViewGroup currentParent = (ViewGroup) playerView.getParent();
+        if (currentParent != null) currentParent.removeView(playerView);
+        holder.playerContainer.addView(playerView);
+    }
+
+    private void play(ShortItemState state) {
+        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(preferences.getMaxVideoHeight(),
+                HardwareCodecSupport.getPlayableCodecs(), preferences.getPreferredCodec());
+        SelectedStreams selectedStreams = selector.select(state.streamInfo);
+        if (selectedStreams == null) {
+            state.errorMessage = context.getString(R.string.player_no_playable_format);
+            refreshPage(currentPosition);
+            return;
+        }
+        player.setMediaSource(StreamMediaSourceFactory.create(selectedStreams));
+        player.prepare();
+        player.setPlayWhenReady(active);
+    }
+
+    private void extract(int position) {
+        if (position < 0 || position >= items.size()) return;
+        ShortItemState state = items.get(position);
+        if (state.streamInfo != null || state.extracting) return;
+        state.extracting = true;
+        runningTasks.add(new ExtractionTask(position).startOn(extractionExecutor));
+    }
+
+    private void loadMore() {
+        if (loadingMore || continuationToken == null) return;
+        loadingMore = true;
+        runningTasks.add(new MoreShortsTask(continuationToken).start());
+    }
+
+    private void refreshPage(int position) {
+        ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(position);
+        if (holder != null) holder.updateTexts(items.get(position));
+    }
+
+    private void togglePlayback(int position) {
+        if (position != currentPosition) return;
+        ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(position);
+        if (player.isPlaying()) {
+            player.pause();
+            if (holder != null) holder.showPausedIcon(true);
+        } else {
+            player.play();
+            if (holder != null) holder.showPausedIcon(false);
+        }
+    }
+
+    /**
+     * Comentarios en una hoja inferior que deja ver el Short por encima.
+     */
+    private void showComments(int position) {
+        BottomSheetDialog dialog = new BottomSheetDialog(context);
+        View panel = LayoutInflater.from(context).inflate(R.layout.view_comments_panel, null, false);
+        panel.setVisibility(View.VISIBLE);
+        panel.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (context.getResources().getDisplayMetrics().heightPixels * 0.65f)));
+        dialog.setContentView(panel);
+        panel.findViewById(R.id.comments_close_button).setOnClickListener(new DismissDialog(dialog));
+
+        CommentsPanelController commentsController = new CommentsPanelController(context, panel);
+        runningTasks.add(new CommentsTokenTask(items.get(position).item.videoId, commentsController).start());
+        dialog.show();
+    }
+
+    private void share(int position) {
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        shareIntent.putExtra(Intent.EXTRA_TEXT, "https://www.youtube.com/shorts/" + items.get(position).item.videoId);
+        Intent chooser = Intent.createChooser(shareIntent, context.getString(R.string.share_chooser_title));
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(chooser);
+    }
+
+    private void download(int position) {
+        ShortItemState state = items.get(position);
+        VideoDownloadScheduler.enqueue(context, state.item.videoId, state.getTitle());
+        Toast.makeText(context, R.string.download_enqueued, Toast.LENGTH_SHORT).show();
+    }
+
+    // ---------------------------------------------------------------- Tareas
+
+    private class InitialFeedTask extends BackgroundTask<FeedPage> {
+        @Override
+        protected FeedPage runInBackground() throws Exception {
+            return repository.loadShortsFeed();
+        }
+
+        @Override
+        protected void onSucceeded(FeedPage page) {
+            continuationToken = page.continuationToken;
+            appendItems(page.items);
+            host.onInitialLoadFinished(!items.isEmpty(), null);
+            if (!items.isEmpty()) onPageShown(0);
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            host.onInitialLoadFinished(false, error.getMessage());
+        }
+    }
+
+    private class MoreShortsTask extends BackgroundTask<FeedPage> {
+        private final String token;
+
+        MoreShortsTask(String token) {
+            this.token = token;
+        }
+
+        @Override
+        protected FeedPage runInBackground() throws Exception {
+            return repository.loadMoreShorts(token);
+        }
+
+        @Override
+        protected void onSucceeded(FeedPage page) {
+            loadingMore = false;
+            continuationToken = page.continuationToken;
+            appendItems(page.items);
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            loadingMore = false;
+            Log.w(TAG, "No se han podido cargar más Shorts", error);
+        }
+    }
+
+    private class ExtractionTask extends BackgroundTask<StreamInfo> {
+        private final int position;
+
+        ExtractionTask(int position) {
+            this.position = position;
+        }
+
+        @Override
+        protected StreamInfo runInBackground() throws Exception {
+            return streamExtractor.extract(items.get(position).item.videoId);
+        }
+
+        @Override
+        protected void onSucceeded(StreamInfo streamInfo) {
+            ShortItemState state = items.get(position);
+            state.extracting = false;
+            state.streamInfo = streamInfo;
+            refreshPage(position);
+            if (position == currentPosition) play(state);
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            ShortItemState state = items.get(position);
+            state.extracting = false;
+            state.errorMessage = error.getMessage();
+            refreshPage(position);
+        }
+    }
+
+    private class VotesTask extends BackgroundTask<VideoVotes> {
+        private final int position;
+
+        VotesTask(int position) {
+            this.position = position;
+        }
+
+        @Override
+        protected VideoVotes runInBackground() throws Exception {
+            return new ReturnYouTubeDislikeClient().fetchVotes(items.get(position).item.videoId);
+        }
+
+        @Override
+        protected void onSucceeded(VideoVotes votes) {
+            items.get(position).votes = votes;
+            refreshPage(position);
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            Log.w(TAG, "Return YouTube Dislike no disponible", error);
+        }
+    }
+
+    /**
+     * El token de comentarios de un Short se obtiene de su página {@code next}.
+     */
+    private class CommentsTokenTask extends BackgroundTask<WatchPage> {
+        private final String videoId;
+        private final CommentsPanelController commentsController;
+
+        CommentsTokenTask(String videoId, CommentsPanelController commentsController) {
+            this.videoId = videoId;
+            this.commentsController = commentsController;
+        }
+
+        @Override
+        protected WatchPage runInBackground() throws Exception {
+            return repository.loadWatchPage(videoId);
+        }
+
+        @Override
+        protected void onSucceeded(WatchPage page) {
+            commentsController.setCommentsSource(page.commentsContinuationToken);
+            commentsController.onPanelOpened();
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            commentsController.setCommentsSource(null);
+            commentsController.onPanelOpened();
+        }
+    }
+
+    // ---------------------------------------------------------------- Listeners
+
+    private class PageChangeListener extends ViewPager2.OnPageChangeCallback {
+        @Override
+        public void onPageSelected(int position) {
+            if (position != currentPosition) onPageShown(position);
+        }
+    }
+
+    private class FirstFrameListener implements Player.Listener {
+        @Override
+        public void onRenderedFirstFrame() {
+            ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(currentPosition);
+            if (holder != null) holder.showVideoReady();
+        }
+    }
+
+    private class AttachPlayerLater implements Runnable {
+        private final int position;
+
+        AttachPlayerLater(int position) {
+            this.position = position;
+        }
+
+        @Override
+        public void run() {
+            if (position == currentPosition && adapter.getBoundHolder(position) != null) attachPlayerViewTo(position);
+        }
+    }
+
+    private class PageActionsHandler implements ShortsPageAdapter.PageActions {
+        @Override
+        public void onPageTapped(int position) {
+            togglePlayback(position);
+        }
+
+        @Override
+        public void onCommentsClicked(int position) {
+            showComments(position);
+        }
+
+        @Override
+        public void onShareClicked(int position) {
+            share(position);
+        }
+
+        @Override
+        public void onDownloadClicked(int position) {
+            download(position);
+        }
+    }
+
+    private static class DismissDialog implements View.OnClickListener {
+        private final BottomSheetDialog dialog;
+
+        DismissDialog(BottomSheetDialog dialog) {
+            this.dialog = dialog;
+        }
+
+        @Override
+        public void onClick(View view) {
+            dialog.dismiss();
+        }
+    }
+}

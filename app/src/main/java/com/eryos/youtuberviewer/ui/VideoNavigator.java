@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.player.WatchActivity;
+import com.eryos.youtuberviewer.ui.shorts.ShortsActivity;
 
 import java.util.List;
 
@@ -31,6 +32,6 @@ public final class VideoNavigator {
      * @param shelf Shorts de la estantería, para seguir deslizando
      */
     public static void openShorts(Context context, VideoItem selectedShort, List<VideoItem> shelf) {
-        openVideo(context, selectedShort.videoId, selectedShort.title);
+        context.startActivity(ShortsActivity.createIntent(context, selectedShort, shelf));
     }
 }

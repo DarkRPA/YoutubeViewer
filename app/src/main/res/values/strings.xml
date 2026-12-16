@@ -52,4 +52,8 @@
     <string name="seek_back">« %1$d s</string>
     <string name="seek_forward">%1$d s »</string>
     <string name="share_chooser_title">Compartir vídeo</string>
+    <string name="short_likes">Me gusta</string>
+    <string name="short_dislikes">No me gusta</string>
+    <string name="shorts_empty">No se han encontrado Shorts ahora mismo. Desliza hacia abajo en Inicio o inténtalo más tarde.</string>
+    <string name="shorts_error">No se han podido cargar los Shorts: %1$s</string>
 </resources>

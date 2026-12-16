@@ -49,6 +49,12 @@
             android:theme="@style/Theme.YoutuberViewer.Player" />
 
         <activity
+            android:name=".ui.shorts.ShortsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.YoutuberViewer.Player" />
+
+        <activity
             android:name=".settings.SettingsActivity"
             android:exported="false" />
 

@@ -199,3 +199,17 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   carga perezosa al abrir y paginación. Reutilizable en Shorts.
 - Directos: soporte HLS (`media3-exoplayer-hls`, `BestBitrateFormatSelector.selectBestHls`). Test añadido.
 - Atrás: cierra comentarios → sale de horizontal → cierra.
+
+### v2-5 — Shorts (HECHO)
+- `ui/shorts/ShortsPagerController` (compartido): ViewPager2 vertical, un único ExoPlayer (repeat one) y un único
+  `PlayerView` (`view_shorts_player`, texture_view, sin controles) que se mueve al contenedor de la página visible.
+  Extracción yt-dlp de la página actual y pre-extracción de las 2 siguientes en un ejecutor de un solo hilo
+  (`BackgroundTask.startOn`), para no lanzar varios Python a la vez. Continuación de la secuencia a 3 del final.
+  RYD por Short. Comentarios en `BottomSheetDialog` (65 % de alto) reutilizando `CommentsPanelController`
+  (token sacado de `loadWatchPage(videoId)`). Toque = pausa/reanuda; compartir y descargar.
+- `ShortsPageAdapter`/`ShortItemState`: página a pantalla completa (miniatura hasta el primer fotograma, título,
+  @canal de yt-dlp, columna derecha con likes/dislikes RYD, comentarios, compartir, descargar).
+- `ShortsFragment` (pestaña; pausa en `onHiddenChanged`) y `ShortsActivity` (desde estanterías: Short pulsado +
+  resto de la estantería + secuencia; lista pasada en JSON).
+- Arreglo: la resolución de un formato es su lado corto (`StreamFormat.getResolution`), si no los Shorts
+  1080x1920 se descartaban con máximo 1080. Test añadido.

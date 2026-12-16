@@ -84,6 +84,16 @@ public class StreamFormat {
         return height == null ? 0 : height;
     }
 
+    /**
+     * Resolución nominal del formato: el lado más corto (un vídeo vertical 1080x1920 es "1080p"),
+     * igual que el criterio {@code res} de yt-dlp.
+     * @return Lado corto en píxeles o 0 si se desconoce
+     */
+    public int getResolution() {
+        if (width == null || width <= 0) return getHeightOrZero();
+        return Math.min(width, getHeightOrZero());
+    }
+
     private static boolean hasCodec(String codec) {
         return codec != null && !codec.isEmpty() && !NO_CODEC.equals(codec);
     }

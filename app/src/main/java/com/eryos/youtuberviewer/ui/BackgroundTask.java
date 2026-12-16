@@ -3,6 +3,7 @@ package com.eryos.youtuberviewer.ui;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -42,7 +43,16 @@ public abstract class BackgroundTask<T> {
      * @return La propia tarea, para poder cancelarla
      */
     public BackgroundTask<T> start() {
-        SHARED_EXECUTOR.execute(new BackgroundRunnable());
+        return startOn(SHARED_EXECUTOR);
+    }
+
+    /**
+     * Lanza la tarea en un ejecutor concreto (por ejemplo, uno de un solo hilo para serializar trabajos pesados).
+     * @param executor Ejecutor a usar
+     * @return La propia tarea, para poder cancelarla
+     */
+    public BackgroundTask<T> startOn(Executor executor) {
+        executor.execute(new BackgroundRunnable());
         return this;
     }
 
