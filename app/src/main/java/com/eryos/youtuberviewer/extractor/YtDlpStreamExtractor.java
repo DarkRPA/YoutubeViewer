@@ -99,7 +99,7 @@ public class YtDlpStreamExtractor {
      * Añade las cookies de la sesión del WebView si el usuario lo permite en Ajustes.
      * @param request Petición a completar
      */
-    void appendCookiesIfEnabled(YoutubeDLRequest request) {
+    public void appendCookiesIfEnabled(YoutubeDLRequest request) {
         if (!preferences.isSessionSharedWithYtDlp()) return;
         try {
             File cookieFile = YoutubeCookieExporter.exportToNetscapeFile(applicationContext);

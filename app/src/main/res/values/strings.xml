@@ -11,4 +11,12 @@
     <string name="player_no_playable_format">No hay ningún formato reproducible en este dispositivo.</string>
     <string name="player_playback_error">Error de reproducción: %1$s</string>
     <string name="sponsorblock_skipped">SponsorBlock: saltado «%1$s»</string>
+    <string name="download_channel_name">Descargas</string>
+    <string name="download_preparing">Preparando descarga…</string>
+    <string name="download_progress">Descargando… %1$d%%</string>
+    <string name="download_cancel">Cancelar</string>
+    <string name="download_completed">Descarga completada (Descargas/YoutuberViewer)</string>
+    <string name="download_failed">La descarga ha fallado: %1$s</string>
+    <string name="download_enqueued">Descarga iniciada</string>
+    <string name="download_no_video">Abre un vídeo para poder descargarlo</string>
 </resources>

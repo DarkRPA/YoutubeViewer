@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
@@ -24,6 +25,7 @@ import androidx.media3.ui.PlayerView;
 
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.browser.MainBrowserActivity;
+import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
 import com.eryos.youtuberviewer.extractor.BestBitrateFormatSelector;
 import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
@@ -138,6 +140,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         findViewById(R.id.retry_button).setOnClickListener(new RetryClickListener());
         findViewById(R.id.open_in_webview_button).setOnClickListener(new OpenInWebViewClickListener());
         findViewById(R.id.stream_info_button).setOnClickListener(new StreamInfoClickListener());
+        findViewById(R.id.download_button).setOnClickListener(new DownloadClickListener());
     }
 
     private void createPlayer() {
@@ -350,6 +353,15 @@ public class NativePlayerActivity extends AppCompatActivity {
         @Override
         public void onClick(View view) {
             openInWebView();
+        }
+    }
+
+    private class DownloadClickListener implements View.OnClickListener {
+        @Override
+        public void onClick(View view) {
+            String title = currentStreamInfo == null ? null : currentStreamInfo.title;
+            VideoDownloadScheduler.enqueue(NativePlayerActivity.this, videoId, title);
+            Toast.makeText(NativePlayerActivity.this, R.string.download_enqueued, Toast.LENGTH_SHORT).show();
         }
     }
 

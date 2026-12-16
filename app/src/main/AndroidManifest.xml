@@ -37,6 +37,12 @@
             </intent-filter>
         </activity>
 
+        <!-- WorkManager ejecuta las descargas como servicio en primer plano de tipo dataSync -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <activity
             android:name=".player.NativePlayerActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"

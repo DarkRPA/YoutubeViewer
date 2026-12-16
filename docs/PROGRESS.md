@@ -31,7 +31,7 @@ desactivable en Ajustes.
 3. yt-dlp + runtime JS — HECHO
 4. Reproductor nativo — HECHO
 5. SponsorBlock — HECHO
-6. Descargas — pendiente
+6. Descargas — HECHO
 7. Actualizaciones + Ajustes — pendiente
 
 ### Fase 1 — Esqueleto
@@ -90,3 +90,11 @@ desactivable en Ajustes.
 - Se consulta en paralelo a la extracción; si falla, se ignora. Ajustes: `sponsorblock_enabled`,
   `sponsorblock_categories` (por defecto sponsor, selfpromo, interaction).
 - Tests: `SponsorBlockClientTest` (3, pasan). Total 16 tests.
+
+### Fase 6 — Descargas
+- `VideoDownloadScheduler.enqueue(ctx, videoId, title)` → `VideoDownloadWorker` (WorkManager, foreground dataSync,
+  trabajo único por vídeo). yt-dlp: `-f bv*+ba/b -S res:<max>,fps,vcodec:<mejor HW>,br --merge-output-format mp4/mkv`,
+  cookies opcionales. Progreso por `Function3` → notificación con botón Cancelar (`destroyProcessById`).
+- `DownloadPublisher`: Android 10+ → MediaStore `Download/YoutuberViewer`; Android 8-9 → carpeta externa de la app.
+- Entradas: botón de descarga del reproductor nativo y opción "Descargar vídeo" del menú del navegador.
+- Permiso POST_NOTIFICATIONS solicitado al abrir la app (Android 13+).

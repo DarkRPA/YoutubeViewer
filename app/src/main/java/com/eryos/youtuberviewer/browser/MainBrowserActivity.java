@@ -1,9 +1,12 @@
 package com.eryos.youtuberviewer.browser;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
@@ -11,15 +14,19 @@ import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
 import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
 import com.eryos.youtuberviewer.adblock.CosmeticScriptInjector;
+import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
 
 /**
  * Pantalla principal: muestra m.youtube.com dentro de un WebView configurado para la aplicación.
@@ -27,6 +34,7 @@ import com.eryos.youtuberviewer.adblock.CosmeticScriptInjector;
 public class MainBrowserActivity extends AppCompatActivity {
 
     private static final String EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID = "webview_playback_video_id";
+    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1001;
 
     private WebView youtubeWebView;
     private VideoNavigationInterceptor videoNavigationInterceptor;
@@ -48,6 +56,7 @@ public class MainBrowserActivity extends AppCompatActivity {
         configureWebView();
         cosmeticScriptInjector.installIfChanged(youtubeWebView, adBlockRulesRepository.getActiveRuleSet());
         configureMenuButton();
+        requestNotificationPermissionIfNeeded();
         getOnBackPressedDispatcher().addCallback(this, new BrowserBackPressedCallback());
 
         if (savedInstanceState != null) {
@@ -186,7 +195,38 @@ public class MainBrowserActivity extends AppCompatActivity {
             youtubeWebView.reload();
             return true;
         }
+        if (itemId == R.id.action_download) {
+            downloadCurrentVideo();
+            return true;
+        }
         return false;
+    }
+
+    /**
+     * Descarga el vídeo que se está viendo en el WebView (modo sin reproductor nativo).
+     */
+    private void downloadCurrentVideo() {
+        String currentUrl = youtubeWebView.getUrl();
+        String videoId = currentUrl == null ? null : YoutubeUrls.extractVideoId(Uri.parse(currentUrl));
+        if (videoId == null) {
+            Toast.makeText(this, R.string.download_no_video, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        VideoDownloadScheduler.enqueue(this, videoId, youtubeWebView.getTitle());
+        Toast.makeText(this, R.string.download_enqueued, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Android 13+ exige permiso explícito para mostrar las notificaciones de progreso de descarga.
+     */
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+        if (!granted) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    NOTIFICATION_PERMISSION_REQUEST_CODE);
+        }
     }
 
     /**
