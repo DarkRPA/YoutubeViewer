@@ -42,14 +42,13 @@ public class CosmeticScriptInjector {
         currentScript = buildInjectionScript(ruleSet);
         installedVersion = ruleSet.getVersion();
 
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return true;
         if (documentStartScriptHandler != null) {
             documentStartScriptHandler.remove();
             documentStartScriptHandler = null;
         }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            documentStartScriptHandler =
-                    WebViewCompat.addDocumentStartJavaScript(webView, currentScript, YOUTUBE_ORIGIN_RULES);
-        }
+        documentStartScriptHandler =
+                WebViewCompat.addDocumentStartJavaScript(webView, currentScript, YOUTUBE_ORIGIN_RULES);
         return true;
     }
 

@@ -32,7 +32,7 @@ desactivable en Ajustes.
 4. Reproductor nativo — HECHO
 5. SponsorBlock — HECHO
 6. Descargas — HECHO
-7. Actualizaciones + Ajustes — pendiente
+7. Actualizaciones + Ajustes — HECHO
 
 ### Fase 1 — Esqueleto
 - Proyecto Gradle (`settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`), dependencias ya declaradas
@@ -98,3 +98,28 @@ desactivable en Ajustes.
 - `DownloadPublisher`: Android 10+ → MediaStore `Download/YoutuberViewer`; Android 8-9 → carpeta externa de la app.
 - Entradas: botón de descarga del reproductor nativo y opción "Descargar vídeo" del menú del navegador.
 - Permiso POST_NOTIFICATIONS solicitado al abrir la app (Android 13+).
+
+### Fase 7 — Actualizaciones independientes + Ajustes
+- `UpdateScheduler.schedulePeriodicUpdates` (desde `YoutuberViewerApplication`): dos trabajos periódicos de 24 h
+  con red. `runUpdatesNow` para el botón "Actualizar ahora" (tag `manual-update`).
+- `YtDlpUpdateWorker`: `YoutubeDL.updateYoutubeDL(ctx, _STABLE|_NIGHTLY)` según ajuste `ytdlp_update_channel`.
+- `AdBlockRulesUpdateWorker`: `AdBlockRulesRepository.updateFromRemote(manifestUrl, versionCode)`.
+- `UpdateStatusStore`: resultado y fecha de la última comprobación (mostrados en Ajustes).
+- `SettingsActivity` + `res/xml/preferences.xml`: reproductor nativo on/off, resolución máx., códec preferido,
+  compartir sesión con yt-dlp, SponsorBlock + categorías, URL del manifest, canal de yt-dlp, estado y versión.
+- Lint: 0 errores (se corrigió `NewApi` en MediaStore y `toLowerCase` sin `Locale.ROOT`).
+
+## Estado de verificación
+- Compila (`assembleDebug`), 16 tests unitarios pasan, lint sin errores.
+- NO probado en ejecución: el sandbox no tiene /dev/kvm ni dispositivo. Pendiente probar en móvil real:
+  login de Google en el WebView, bloqueo de anuncios (feed y pre-roll en modo WebView), apertura del reproductor
+  nativo desde el feed (pushState), reproducción 1080p sin cortes (riesgo de rangos abiertos a googlevideo),
+  SponsorBlock, descarga a Descargas/YoutuberViewer, "Actualizar ahora".
+
+## Pendiente / siguientes pasos
+1. **Crear el repo público de reglas** y poner su URL en `AppPreferences.DEFAULT_ADBLOCK_MANIFEST_URL`
+   (ahora apunta a `CAMBIAR_USUARIO`; hasta entonces la actualización del AdBlock falla con 404 y se usan las
+   reglas del APK).
+2. Firma de release (`signingConfigs`) y `gradle wrapper` para tener `./gradlew`.
+3. Posibles mejoras: soportar el formato Premium HLS (616) añadiendo `media3-exoplayer-hls`, reproducción en
+   segundo plano (MediaSessionService), DataSource por chunks si googlevideo limita los rangos abiertos.

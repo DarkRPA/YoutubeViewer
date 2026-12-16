@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:title="Reproducción">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="native_player_enabled"
+            app:summary="Abre los vídeos en el reproductor nativo con el stream de mayor bitrate (yt-dlp). Desactivado: se reproducen en la web."
+            app:title="Reproductor nativo" />
+        <ListPreference
+            app:defaultValue="1080"
+            app:dependency="native_player_enabled"
+            app:entries="@array/max_height_entries"
+            app:entryValues="@array/max_height_values"
+            app:key="max_video_height"
+            app:title="Resolución máxima"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="auto"
+            app:dependency="native_player_enabled"
+            app:entries="@array/codec_entries"
+            app:entryValues="@array/codec_values"
+            app:key="preferred_codec"
+            app:title="Códec preferido"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="share_session_with_ytdlp"
+            app:summary="Usa tu sesión de YouTube en yt-dlp (vídeos con restricción de edad, de miembros y formatos Premium)"
+            app:title="Compartir sesión con yt-dlp" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="SponsorBlock">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="sponsorblock_enabled"
+            app:summary="Salta automáticamente segmentos marcados por la comunidad (solo reproductor nativo)"
+            app:title="Activar SponsorBlock" />
+        <MultiSelectListPreference
+            app:defaultValue="@array/sponsorblock_category_defaults"
+            app:dependency="sponsorblock_enabled"
+            app:entries="@array/sponsorblock_category_entries"
+            app:entryValues="@array/sponsorblock_category_values"
+            app:key="sponsorblock_categories"
+            app:title="Categorías a saltar" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Actualizaciones">
+        <Preference
+            app:key="adblock_status"
+            app:title="Reglas del AdBlock" />
+        <EditTextPreference
+            app:key="adblock_manifest_url"
+            app:title="URL del manifest de reglas"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="ytdlp_status"
+            app:title="yt-dlp" />
+        <ListPreference
+            app:defaultValue="stable"
+            app:entries="@array/update_channel_entries"
+            app:entryValues="@array/update_channel_values"
+            app:key="ytdlp_update_channel"
+            app:title="Canal de yt-dlp"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="update_now"
+            app:summary="Comprueba ahora nuevas versiones de yt-dlp y de las reglas del AdBlock"
+            app:title="Actualizar ahora" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

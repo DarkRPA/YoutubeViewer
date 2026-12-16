@@ -49,5 +49,10 @@
             android:exported="false"
             android:theme="@style/Theme.YoutuberViewer.Player" />
 
+        <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.YoutuberViewer.Settings" />
+
     </application>
 </manifest>

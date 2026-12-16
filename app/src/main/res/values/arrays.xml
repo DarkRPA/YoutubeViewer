@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="max_height_entries">
+        <item>720p</item>
+        <item>1080p (recomendado)</item>
+        <item>1440p</item>
+        <item>2160p (4K)</item>
+    </string-array>
+    <string-array name="max_height_values">
+        <item>720</item>
+        <item>1080</item>
+        <item>1440</item>
+        <item>2160</item>
+    </string-array>
+
+    <string-array name="codec_entries">
+        <item>Automático (el más eficiente con aceleración hardware)</item>
+        <item>AV1</item>
+        <item>VP9</item>
+        <item>H.264 (AVC)</item>
+    </string-array>
+    <string-array name="codec_values">
+        <item>auto</item>
+        <item>AV1</item>
+        <item>VP9</item>
+        <item>AVC</item>
+    </string-array>
+
+    <string-array name="sponsorblock_category_entries">
+        <item>Patrocinios</item>
+        <item>Autopromoción</item>
+        <item>Recordatorio de suscripción</item>
+        <item>Intro</item>
+        <item>Créditos finales</item>
+        <item>Avance / resumen</item>
+        <item>Música: parte sin música</item>
+    </string-array>
+    <string-array name="sponsorblock_category_values">
+        <item>sponsor</item>
+        <item>selfpromo</item>
+        <item>interaction</item>
+        <item>intro</item>
+        <item>outro</item>
+        <item>preview</item>
+        <item>music_offtopic</item>
+    </string-array>
+    <string-array name="sponsorblock_category_defaults">
+        <item>sponsor</item>
+        <item>selfpromo</item>
+        <item>interaction</item>
+    </string-array>
+
+    <string-array name="update_channel_entries">
+        <item>Estable</item>
+        <item>Nightly (correcciones más rápidas)</item>
+    </string-array>
+    <string-array name="update_channel_values">
+        <item>stable</item>
+        <item>nightly</item>
+    </string-array>
+</resources>

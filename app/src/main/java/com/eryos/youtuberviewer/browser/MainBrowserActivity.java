@@ -27,6 +27,7 @@ import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
 import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
 import com.eryos.youtuberviewer.adblock.CosmeticScriptInjector;
 import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
+import com.eryos.youtuberviewer.settings.SettingsActivity;
 
 /**
  * Pantalla principal: muestra m.youtube.com dentro de un WebView configurado para la aplicación.
@@ -193,6 +194,10 @@ public class MainBrowserActivity extends AppCompatActivity {
     private boolean handleMenuAction(int itemId) {
         if (itemId == R.id.action_reload) {
             youtubeWebView.reload();
+            return true;
+        }
+        if (itemId == R.id.action_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
         if (itemId == R.id.action_download) {

@@ -6,6 +6,7 @@ import android.os.Build;
 
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * Detecta qué códecs de vídeo puede decodificar el dispositivo por hardware.
@@ -53,7 +54,7 @@ public final class HardwareCodecSupport {
 
     private static boolean isHardwareAccelerated(MediaCodecInfo codecInfo) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return codecInfo.isHardwareAccelerated();
-        String codecName = codecInfo.getName().toLowerCase();
+        String codecName = codecInfo.getName().toLowerCase(Locale.ROOT);
         return !codecName.startsWith("omx.google.") && !codecName.startsWith("c2.android.");
     }
 }

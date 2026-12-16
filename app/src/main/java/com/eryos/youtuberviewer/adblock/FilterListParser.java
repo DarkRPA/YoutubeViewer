@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * Analiza listas de filtros en formato Adblock Plus / EasyList y acumula las reglas soportadas.
@@ -111,7 +112,7 @@ public class FilterListParser {
             boolean validDomainChar = Character.isLetterOrDigit(character) || character == '.' || character == '-';
             if (!validDomainChar) return null;
         }
-        return body.toLowerCase();
+        return body.toLowerCase(Locale.ROOT);
     }
 
     /**

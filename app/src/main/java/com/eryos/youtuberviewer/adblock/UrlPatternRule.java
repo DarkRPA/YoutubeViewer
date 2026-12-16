@@ -2,6 +2,7 @@ package com.eryos.youtuberviewer.adblock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Regla de red basada en patrón de URL (subconjunto de la sintaxis Adblock Plus).
@@ -34,7 +35,7 @@ public class UrlPatternRule {
         if (pattern.startsWith("||")) {
             pattern = pattern.substring(2);
             int hostEnd = findHostEnd(pattern);
-            host = pattern.substring(0, hostEnd).toLowerCase();
+            host = pattern.substring(0, hostEnd).toLowerCase(Locale.ROOT);
             pattern = pattern.substring(hostEnd);
             if (host.isEmpty() || host.contains("*")) return null;
         } else if (pattern.startsWith("|")) {
@@ -46,7 +47,7 @@ public class UrlPatternRule {
 
         List<String> segments = new ArrayList<>();
         for (String piece : pattern.split("[*^]")) {
-            if (!piece.isEmpty()) segments.add(piece.toLowerCase());
+            if (!piece.isEmpty()) segments.add(piece.toLowerCase(Locale.ROOT));
         }
         if (host == null && segments.isEmpty()) return null;
         return new UrlPatternRule(host, segments);

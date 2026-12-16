@@ -3,6 +3,7 @@ package com.eryos.youtuberviewer;
 import android.app.Application;
 
 import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.updates.UpdateScheduler;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,6 +20,7 @@ public class YoutuberViewerApplication extends Application {
     public void onCreate() {
         super.onCreate();
         startupExecutor.execute(new AdBlockRulesLoadTask());
+        UpdateScheduler.schedulePeriodicUpdates(this);
     }
 
     /**

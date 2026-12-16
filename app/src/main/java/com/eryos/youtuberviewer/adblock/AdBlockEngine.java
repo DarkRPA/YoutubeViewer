@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * Motor de decisión del AdBlock: indica si una petición de red debe bloquearse.
@@ -40,8 +41,8 @@ public class AdBlockEngine {
      */
     public boolean shouldBlock(String host, String url) {
         if (host == null || url == null) return false;
-        String lowerCaseHost = host.toLowerCase();
-        String lowerCaseUrl = url.toLowerCase();
+        String lowerCaseHost = host.toLowerCase(Locale.ROOT);
+        String lowerCaseUrl = url.toLowerCase(Locale.ROOT);
 
         if (isAllowed(lowerCaseHost, lowerCaseUrl)) return false;
         if (DomainMatcher.hostOrParentInSet(lowerCaseHost, blockedDomains)) return true;
