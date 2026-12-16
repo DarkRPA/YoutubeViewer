@@ -142,3 +142,25 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   `native_player_enabled` sustituido por `hide_shorts`. "Ver en la web" del reproductor → abre la app/navegador.
 - Pestañas provisionales (`FeedFragment`, `ShortsFragment`, `DownloadsFragment`, `SearchActivity`).
 - Dependencias nuevas: Glide 4.16, RecyclerView, SwipeRefreshLayout, ViewPager2, ConstraintLayout, Fragment.
+
+### v2-2 — Innertube (HECHO)
+- `innertube/InnertubeClient`: POST a `youtubei/v1/{browse,search,next,reel/reel_watch_sequence}` con cliente WEB.
+  Versión del cliente leída de `ytcfg` de la portada (cache 24 h en SharedPreferences, fallback
+  `2.20261216.00.00`). Con sesión: `Cookie` + `Authorization: SAPISIDHASH … [SAPISID1PHASH …] [SAPISID3PHASH …]`.
+- `RendererWalker`: recorrido genérico (no depende de rutas) → `FeedPage` (items sin duplicados + último
+  `continuationItemRenderer`). Descarta `adKeys`, no entra en `skippedSubtreeKeys`.
+- `VideoItemParser`: `videoRenderer`/`compactVideoRenderer`, `lockupViewModel` (inicio/relacionados 2026) y
+  `shortsLockupViewModel`/`reelItemRenderer` (Shorts, con `sequenceParams`).
+- `WatchPageParser` (next), `CommentsParser` (une `commentThreadRenderer.commentKey` con
+  `frameworkUpdates…commentEntityPayload`), `ShortsSequenceParser` (entries + token = siguientes sequenceParams).
+- `InnertubeRules` (claves de renderers) publicadas como `adblock-rules/innertube-rules.json` (tipo `innertube` en
+  el manifest, versión 2) → se actualizan sin APK si YouTube renombra estructuras.
+- `YoutubeRepository` (fachada, aplica `hide_shorts`); semilla de Shorts: primer Short del inicio (con sesión) o de
+  la búsqueda `#shorts`.
+- `ryd/ReturnYouTubeDislikeClient` (`/votes?videoId=`).
+- Tests: `InnertubeParsersTest` (fixtures reales anónimas en `src/test/resources/innertube`), `InnertubeClientTest`,
+  `ReturnYouTubeDislikeClientTest`, `InnertubeLiveSmokeTest` (solo con `INNERTUBE_LIVE_TEST=1`; pasó contra YouTube
+  real el 16/12/2026: búsqueda+continuación, next+relacionados, 2 páginas de comentarios, Shorts+continuación).
+  Total 30 tests. Variables para el proxy del sandbox: `TEST_PROXY_HOST/PORT/USER/PASSWORD`.
+- Sin verificar: endpoints con sesión (inicio personalizado, suscripciones) y la API de RYD real (el proxy del
+  sandbox no resuelve returnyoutubedislikeapi.com).

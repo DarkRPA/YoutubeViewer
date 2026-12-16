@@ -1,0 +1,196 @@
+package com.eryos.youtuberviewer.innertube;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
+import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.innertube.model.CommentsPage;
+import com.eryos.youtuberviewer.innertube.model.FeedPage;
+import com.eryos.youtuberviewer.innertube.model.VideoItem;
+import com.eryos.youtuberviewer.innertube.model.WatchPage;
+import com.eryos.youtuberviewer.session.YoutubeSession;
+import com.eryos.youtuberviewer.settings.AppPreferences;
+import com.eryos.youtuberviewer.ui.feed.FeedType;
+import com.google.gson.JsonObject;
+
+import java.io.IOException;
+import java.util.Iterator;
+
+/**
+ * Fachada de datos de YouTube para la interfaz: pide a {@link InnertubeClient}, interpreta con los
+ * parsers y aplica las preferencias del usuario (ocultar Shorts). Todos los métodos bloquean el hilo:
+ * deben llamarse en segundo plano.
+ */
+public class YoutubeRepository {
+
+    private static final String BROWSE_ID_HOME = "FEwhat_to_watch";
+    private static final String BROWSE_ID_SUBSCRIPTIONS = "FEsubscriptions";
+    private static final String SHORTS_SEED_QUERY = "#shorts";
+
+    private static YoutubeRepository instance;
+
+    private final InnertubeClient client;
+    private final AppPreferences preferences;
+    private final AdBlockRulesRepository rulesRepository;
+    private InnertubeRules cachedRules;
+    private int cachedRulesVersion = -1;
+
+    private YoutubeRepository(Context context) {
+        Context applicationContext = context.getApplicationContext();
+        this.client = new InnertubeClient(new WebViewSessionCookieProvider(),
+                new SharedPreferencesConfigStore(applicationContext));
+        this.preferences = new AppPreferences(applicationContext);
+        this.rulesRepository = AdBlockRulesRepository.getInstance(applicationContext);
+    }
+
+    public static synchronized YoutubeRepository getInstance(Context context) {
+        if (instance == null) instance = new YoutubeRepository(context);
+        return instance;
+    }
+
+    /**
+     * Primera página de un feed.
+     * @param feedType Inicio, suscripciones o búsqueda
+     * @param query Texto de búsqueda (solo {@link FeedType#SEARCH})
+     */
+    public FeedPage loadFeed(FeedType feedType, String query) throws IOException {
+        JsonObject response;
+        if (feedType == FeedType.SEARCH) {
+            response = client.search(query);
+        } else if (feedType == FeedType.SUBSCRIPTIONS) {
+            response = client.browse(BROWSE_ID_SUBSCRIPTIONS);
+        } else {
+            response = client.browse(BROWSE_ID_HOME);
+        }
+        return applyContentPreferences(new RendererWalker(getRules()).extractFeedPage(response));
+    }
+
+    /**
+     * Página siguiente de un feed.
+     * @param feedType Tipo del feed original
+     * @param continuationToken Token de la página anterior
+     */
+    public FeedPage loadMoreFeed(FeedType feedType, String continuationToken) throws IOException {
+        JsonObject response = feedType == FeedType.SEARCH
+                ? client.searchContinuation(continuationToken)
+                : client.browseContinuation(continuationToken);
+        return applyContentPreferences(new RendererWalker(getRules()).extractFeedPage(response));
+    }
+
+    /** Información del vídeo, relacionados y token de comentarios. */
+    public WatchPage loadWatchPage(String videoId) throws IOException {
+        WatchPage page = new WatchPageParser(getRules()).parse(videoId, client.next(videoId));
+        applyContentPreferences(page.related);
+        return page;
+    }
+
+    /** Más vídeos relacionados. */
+    public FeedPage loadMoreRelated(String continuationToken) throws IOException {
+        JsonObject response = client.nextContinuation(continuationToken);
+        return applyContentPreferences(new RendererWalker(getRules()).extractFeedPage(response));
+    }
+
+    /** Página de comentarios (la primera usa el token de {@link WatchPage#commentsContinuationToken}). */
+    public CommentsPage loadComments(String continuationToken) throws IOException {
+        return new CommentsParser().parse(client.nextContinuation(continuationToken));
+    }
+
+    /**
+     * Primera página de la pestaña Shorts: se toma un Short del inicio (si hay sesión) o de una búsqueda
+     * como semilla y se pide a YouTube la secuencia recomendada a partir de él.
+     */
+    public FeedPage loadShortsFeed() throws IOException {
+        VideoItem seed = null;
+        if (YoutubeSession.isLoggedIn()) seed = findFirstShortWithSequence(loadFeedIgnoringPreferences(FeedType.HOME));
+        if (seed == null) seed = findFirstShortWithSequence(loadFeedIgnoringPreferences(FeedType.SEARCH));
+        if (seed == null) return new FeedPage();
+
+        FeedPage page = loadMoreShorts(seed.shortsSequenceParams);
+        page.items.add(0, seed);
+        return page;
+    }
+
+    /** Siguientes Shorts de la secuencia. */
+    public FeedPage loadMoreShorts(String sequenceParams) throws IOException {
+        return new ShortsSequenceParser().parse(client.reelWatchSequence(sequenceParams));
+    }
+
+    private FeedPage loadFeedIgnoringPreferences(FeedType feedType) throws IOException {
+        JsonObject response = feedType == FeedType.SEARCH ? client.search(SHORTS_SEED_QUERY) : client.browse(BROWSE_ID_HOME);
+        return new RendererWalker(getRules()).extractFeedPage(response);
+    }
+
+    private VideoItem findFirstShortWithSequence(FeedPage page) {
+        for (VideoItem item : page.items) {
+            if (item.isShort && item.shortsSequenceParams != null) return item;
+        }
+        return null;
+    }
+
+    /**
+     * Elimina los Shorts si el usuario los ha desactivado.
+     */
+    private FeedPage applyContentPreferences(FeedPage page) {
+        if (!preferences.areShortsHidden()) return page;
+        Iterator<VideoItem> iterator = page.items.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().isShort) iterator.remove();
+        }
+        return page;
+    }
+
+    /**
+     * Reglas de interpretación activas (las del repositorio de reglas actualizable).
+     */
+    private synchronized InnertubeRules getRules() {
+        AdBlockRuleSet ruleSet = rulesRepository.getActiveRuleSet();
+        if (cachedRules == null || cachedRulesVersion != ruleSet.getVersion()) {
+            cachedRules = InnertubeRules.fromJson(ruleSet.getInnertubeRulesJson());
+            cachedRulesVersion = ruleSet.getVersion();
+        }
+        return cachedRules;
+    }
+
+    /**
+     * Toma las cookies de la sesión iniciada en {@code LoginActivity}.
+     */
+    private static class WebViewSessionCookieProvider implements InnertubeClient.CookieProvider {
+        @Override
+        public String getYoutubeCookieHeader() {
+            return YoutubeSession.getCookieHeader();
+        }
+    }
+
+    /**
+     * Guarda la versión del cliente web en SharedPreferences para no descargar la portada en cada arranque.
+     */
+    private static class SharedPreferencesConfigStore implements InnertubeClient.ClientConfigStore {
+        private static final String PREFERENCES_NAME = "innertube_client";
+        private final SharedPreferences sharedPreferences;
+
+        SharedPreferencesConfigStore(Context context) {
+            this.sharedPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
+        }
+
+        @Override
+        public InnertubeClient.ClientConfig load() {
+            String clientVersion = sharedPreferences.getString("client_version", null);
+            if (clientVersion == null) return null;
+            InnertubeClient.ClientConfig config = new InnertubeClient.ClientConfig();
+            config.clientVersion = clientVersion;
+            config.visitorData = sharedPreferences.getString("visitor_data", null);
+            config.fetchedAtMillis = sharedPreferences.getLong("fetched_at", 0);
+            return config;
+        }
+
+        @Override
+        public void save(InnertubeClient.ClientConfig config) {
+            sharedPreferences.edit()
+                    .putString("client_version", config.clientVersion)
+                    .putString("visitor_data", config.visitorData)
+                    .putLong("fetched_at", config.fetchedAtMillis)
+                    .apply();
+        }
+    }
+}

@@ -204,6 +204,7 @@ public class AdBlockRulesRepository {
         FilterListParser parser = new FilterListParser();
         StringBuilder cosmeticCss = new StringBuilder();
         StringBuilder scriptletJavaScript = new StringBuilder();
+        String innertubeRulesJson = "";
 
         for (AdBlockManifest.RuleFile ruleFile : manifest.files) {
             File localFile = new File(directory, ruleFile.name);
@@ -215,6 +216,8 @@ public class AdBlockRulesRepository {
                 }
             } else if (AdBlockManifest.TYPE_COSMETIC.equals(ruleFile.type)) {
                 cosmeticCss.append(readFileAsString(localFile)).append('\n');
+            } else if (AdBlockManifest.TYPE_INNERTUBE.equals(ruleFile.type)) {
+                innertubeRulesJson = readFileAsString(localFile);
             } else if (AdBlockManifest.TYPE_SCRIPTLET.equals(ruleFile.type)) {
                 scriptletJavaScript.append(readFileAsString(localFile)).append('\n');
             }
@@ -224,7 +227,7 @@ public class AdBlockRulesRepository {
             cosmeticCss.append(selector).append("{display:none!important;}\n");
         }
         return new AdBlockRuleSet(manifest.version, parser.buildEngine(),
-                cosmeticCss.toString(), scriptletJavaScript.toString());
+                cosmeticCss.toString(), scriptletJavaScript.toString(), innertubeRulesJson);
     }
 
     /**

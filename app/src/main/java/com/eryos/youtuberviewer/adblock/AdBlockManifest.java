@@ -12,6 +12,8 @@ public class AdBlockManifest {
     public static final String TYPE_NETWORK = "network";
     public static final String TYPE_COSMETIC = "cosmetic";
     public static final String TYPE_SCRIPTLET = "scriptlet";
+    /** Reglas de interpretación de Innertube ({@code InnertubeRules}) en JSON. */
+    public static final String TYPE_INNERTUBE = "innertube";
 
     /** Versión monotónica del conjunto de reglas; solo se actualiza si la remota es mayor. */
     public int version;

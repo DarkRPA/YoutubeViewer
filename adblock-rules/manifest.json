@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "minAppVersionCode": 1,
   "files": [
     {
@@ -28,6 +28,13 @@
       "url": "youtube-scriptlets.js",
       "sha256": "dc8cff58bf416bee49a1cb58a9bdde611ae00bf3e850d484760fc5e5ae9d6db4",
       "type": "scriptlet",
+      "domainRulesOnly": false
+    },
+    {
+      "name": "innertube-rules.json",
+      "url": "innertube-rules.json",
+      "sha256": "bcc4f26e0be14b98700f6107875d8054ba1ac85417a3f402a803fcc0a2a1faf8",
+      "type": "innertube",
       "domainRulesOnly": false
     }
   ]

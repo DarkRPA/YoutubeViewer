@@ -1,0 +1,41 @@
+package com.eryos.youtuberviewer.innertube.model;
+
+/**
+ * Un vídeo o Short tal y como se muestra en una lista (tarjeta del feed, relacionado, resultado de búsqueda).
+ */
+public class VideoItem {
+
+    public String videoId;
+    public String title;
+    public String channelName;
+    public String channelId;
+    public String channelAvatarUrl;
+    public String thumbnailUrl;
+    /** Duración ya formateada por YouTube ("12:34") o null en directos y Shorts. */
+    public String durationText;
+    /** Número de visualizaciones ya formateado ("1,2 M de visualizaciones"). */
+    public String viewCountText;
+    /** Antigüedad ya formateada ("hace 3 días"). */
+    public String publishedText;
+    public boolean isShort;
+    public boolean isLive;
+    /** Solo Shorts: parámetros para pedir la secuencia de Shorts que empieza en este. */
+    public String shortsSequenceParams;
+
+    /**
+     * @return Texto secundario de la tarjeta: "Canal · vistas · fecha", omitiendo las partes desconocidas
+     */
+    public String buildMetadataLine() {
+        StringBuilder line = new StringBuilder();
+        appendPart(line, channelName);
+        appendPart(line, viewCountText);
+        appendPart(line, publishedText);
+        return line.toString();
+    }
+
+    private static void appendPart(StringBuilder line, String part) {
+        if (part == null || part.trim().isEmpty()) return;
+        if (line.length() > 0) line.append(" · ");
+        line.append(part.trim());
+    }
+}

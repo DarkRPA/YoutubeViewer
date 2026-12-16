@@ -1,0 +1,46 @@
+{
+  "videoRendererKeys": [
+    "videoRenderer",
+    "compactVideoRenderer",
+    "gridVideoRenderer",
+    "playlistVideoRenderer"
+  ],
+  "lockupKeys": [
+    "lockupViewModel"
+  ],
+  "lockupVideoContentTypes": [
+    "LOCKUP_CONTENT_TYPE_VIDEO"
+  ],
+  "shortsKeys": [
+    "shortsLockupViewModel",
+    "reelItemRenderer"
+  ],
+  "adKeys": [
+    "adSlotRenderer",
+    "adSlotAndLayoutViewModel",
+    "promotedSparklesWebRenderer",
+    "promotedVideoRenderer",
+    "compactPromotedVideoRenderer",
+    "searchPyvRenderer",
+    "inFeedAdLayoutRenderer",
+    "statementBannerRenderer",
+    "bannerPromoRenderer",
+    "brandVideoShelfRenderer",
+    "brandVideoSingletonRenderer",
+    "movieOfferModuleRenderer",
+    "primetimePromoRenderer",
+    "mealbarPromoRenderer"
+  ],
+  "skippedSubtreeKeys": [
+    "engagementPanels",
+    "playerOverlays",
+    "topbar",
+    "header",
+    "frameworkUpdates",
+    "menu",
+    "replies",
+    "responseContext",
+    "endScreen",
+    "overlay"
+  ]
+}
