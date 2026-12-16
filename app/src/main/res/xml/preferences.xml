@@ -3,6 +3,13 @@
 
     <PreferenceCategory app:title="Reproducción">
         <ListPreference
+            app:defaultValue="ytdlp"
+            app:entries="@array/playback_method_entries"
+            app:entryValues="@array/playback_method_values"
+            app:key="playback_method"
+            app:title="Método de reproducción"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
             app:defaultValue="1080"
             app:entries="@array/max_height_entries"
             app:entryValues="@array/max_height_values"

@@ -18,6 +18,9 @@ public class AppPreferences {
     public static final String KEY_HIDE_SHORTS = "hide_shorts";
     public static final String KEY_GAME_SOUNDS_ENABLED = "game_sounds_enabled";
     public static final String KEY_CONNECTION_MODE = "connection_mode";
+    public static final String KEY_PLAYBACK_METHOD = "playback_method";
+    public static final String PLAYBACK_METHOD_YTDLP = "ytdlp";
+    public static final String PLAYBACK_METHOD_FAST = "fast";
     public static final String KEY_MAX_VIDEO_HEIGHT = "max_video_height";
     public static final String KEY_PREFERRED_CODEC = "preferred_codec";
     public static final String KEY_SHARE_SESSION_WITH_YTDLP = "share_session_with_ytdlp";
@@ -78,6 +81,14 @@ public class AppPreferences {
      */
     public boolean isSessionSharedWithYtDlp() {
         return preferences.getBoolean(KEY_SHARE_SESSION_WITH_YTDLP, true);
+    }
+
+    /**
+     * @return true si los vídeos deben obtenerse por la vía rápida (Innertube directo, arranque casi inmediato)
+     *         en lugar de con yt-dlp. yt-dlp sigue usándose como respaldo y para las descargas.
+     */
+    public boolean isFastPlaybackEnabled() {
+        return PLAYBACK_METHOD_FAST.equals(preferences.getString(KEY_PLAYBACK_METHOD, PLAYBACK_METHOD_YTDLP));
     }
 
     /**

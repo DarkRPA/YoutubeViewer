@@ -42,6 +42,7 @@ public class PlayerResponseConverter {
 
         addFormats(info, JsonNavigator.array(playerResponse, "streamingData", "adaptiveFormats"), userAgent);
         addFormats(info, JsonNavigator.array(playerResponse, "streamingData", "formats"), userAgent);
+        addHlsManifest(info, JsonNavigator.string(playerResponse, "streamingData", "hlsManifestUrl"), userAgent);
         if (info.getFormatsOrEmpty().isEmpty()) throw new IOException("La respuesta no trae URLs directas");
         return info;
     }
@@ -53,6 +54,23 @@ public class PlayerResponseConverter {
             if (url == null) continue;
             info.formats.add(toStreamFormat(formatElement.getAsJsonObject(), url, userAgent));
         }
+    }
+
+    /**
+     * Los directos solo traen una lista HLS maestra (adaptativa). Se añade como formato de respaldo:
+     * el selector solo la usa si no hay formatos directos.
+     */
+    private void addHlsManifest(StreamInfo info, String hlsManifestUrl, String userAgent) {
+        if (hlsManifestUrl == null) return;
+        StreamFormat hls = new StreamFormat();
+        hls.formatId = "hls-master";
+        hls.url = hlsManifestUrl;
+        hls.protocol = "m3u8_native";
+        hls.vcodec = "avc1";
+        hls.acodec = "mp4a";
+        hls.ext = "mp4";
+        hls.httpHeaders.put("User-Agent", userAgent);
+        info.formats.add(hls);
     }
 
     StreamFormat toStreamFormat(JsonObject format, String url, String userAgent) {

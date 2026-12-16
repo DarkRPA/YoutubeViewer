@@ -50,6 +50,15 @@
         <item>interaction</item>
     </string-array>
 
+    <string-array name="playback_method_entries">
+        <item>yt-dlp: el más compatible, puede tardar unos segundos</item>
+        <item>Rápido: arranque casi inmediato (si un vídeo falla, se usa yt-dlp)</item>
+    </string-array>
+    <string-array name="playback_method_values">
+        <item>ytdlp</item>
+        <item>fast</item>
+    </string-array>
+
     <string-array name="connection_mode_entries">
         <item>Automático (se activa si la red es lenta)</item>
         <item>Siempre activado (máx. 480p y más búfer)</item>

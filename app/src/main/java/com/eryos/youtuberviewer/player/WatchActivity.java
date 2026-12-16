@@ -56,6 +56,7 @@ import com.eryos.youtuberviewer.ui.watch.WatchHeaderAdapter;
 import com.eryos.youtuberviewer.ui.watch.WatchLayoutController;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -297,7 +298,8 @@ public class WatchActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- Reproducción
 
     private void startStreamExtraction() {
-        loadingOverlay.showLoading(getString(R.string.player_extracting));
+        loadingOverlay.showLoading(getString(preferences.isFastPlaybackEnabled()
+                ? R.string.player_loading_fast : R.string.player_extracting));
         errorPanel.setVisibility(View.GONE);
         runningTasks.add(new StreamExtractionTask().start());
     }
@@ -467,9 +469,20 @@ public class WatchActivity extends AppCompatActivity {
 
     // ---------------------------------------------------------------- Tareas en segundo plano
 
+    /**
+     * Obtiene el stream con el método elegido en Ajustes. Con el método rápido, si YouTube no permite este
+     * vídeo por esa vía (restricción de edad, miembros...), se recurre a yt-dlp automáticamente.
+     */
     private class StreamExtractionTask extends BackgroundTask<StreamInfo> {
         @Override
         protected StreamInfo runInBackground() throws Exception {
+            if (preferences.isFastPlaybackEnabled()) {
+                try {
+                    return repository.resolveStreamFast(videoId);
+                } catch (IOException fastPathError) {
+                    Log.i(TAG, "Vía rápida no disponible para " + videoId + ", se usa yt-dlp: " + fastPathError.getMessage());
+                }
+            }
             return streamExtractor.extract(videoId);
         }
 

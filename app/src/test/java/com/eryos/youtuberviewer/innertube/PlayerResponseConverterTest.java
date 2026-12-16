@@ -56,6 +56,18 @@ public class PlayerResponseConverterTest {
         assertTrue(selected.hasSeparateAudio());
     }
 
+    @Test
+    public void livestreamUsesTheHlsMasterPlaylist() throws IOException {
+        JsonElement live = JsonParser.parseString("{\"playabilityStatus\":{\"status\":\"OK\"},"
+                + "\"videoDetails\":{\"title\":\"Directo\",\"author\":\"Canal\"},"
+                + "\"streamingData\":{\"hlsManifestUrl\":\"https://manifest.example.invalid/master.m3u8\"}}");
+        StreamInfo info = new PlayerResponseConverter().convert("live", live, USER_AGENT);
+        SelectedStreams selected = new BestBitrateFormatSelector(1080, EnumSet.of(VideoCodecFamily.AVC), null).select(info);
+
+        assertTrue(selected.isHls());
+        assertEquals("https://manifest.example.invalid/master.m3u8", selected.getVideoFormat().url);
+    }
+
     @Test(expected = IOException.class)
     public void unplayableResponseIsRejected() throws IOException {
         JsonElement loginRequired = JsonParser.parseString(

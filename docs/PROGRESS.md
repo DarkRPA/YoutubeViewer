@@ -331,3 +331,14 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   error, cambio de vídeo). En horizontal no cambia (ya ocupa toda la pantalla).
 - `AdSmashGameView.GameStartListener` avisa del inicio de partida.
 - Estado: 53 tests + smoke test opcional, lint 0 errores, 0 lambdas.
+
+### v2-14 — Método de reproducción rápido para vídeos (HECHO)
+- Medido (16/12/2026): el cliente IOS responde en 0,2-0,3 s y ofrece vídeos normales hasta 2160p (VP9 y H.264);
+  sin anuncios porque el stream llega directo. Se eligió esto en lugar de reproductor web + AdBlock (decisión del
+  usuario).
+- Ajuste `playback_method` ("ytdlp" por defecto, o "fast"). `WatchActivity.StreamExtractionTask`: con "fast" usa
+  `YoutubeRepository.resolveStreamFast` y, si falla (restricción de edad, miembros, cliente bloqueado), yt-dlp.
+  Mismo reproductor (calidad manual, mini-reproductor, SponsorBlock). Las descargas siguen usando yt-dlp.
+- Limitación: la vía rápida es anónima (no usa la sesión), por eso los vídeos de cuenta caen a yt-dlp.
+- `PlayerResponseConverter` añade la lista HLS maestra (`hlsManifestUrl`) como formato de respaldo → directos
+  también por la vía rápida. Test añadido. Total 54 tests + smoke test opcional.
