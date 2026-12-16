@@ -184,7 +184,13 @@ public class MainActivity extends AppCompatActivity {
         Uri sharedUrl = intent.getData();
         String videoId = YoutubeUrls.extractVideoId(sharedUrl);
         intent.setData(null);
-        if (videoId != null) VideoNavigator.openVideo(this, videoId, null);
+        if (videoId == null) return;
+        boolean isShortLink = sharedUrl.getPath() != null && sharedUrl.getPath().startsWith("/shorts/");
+        if (isShortLink && !preferences.areShortsHidden()) {
+            VideoNavigator.openSingleShort(this, videoId);
+        } else {
+            VideoNavigator.openVideo(this, videoId, null);
+        }
     }
 
     /**

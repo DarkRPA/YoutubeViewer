@@ -6,6 +6,7 @@ import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.player.WatchActivity;
 import com.eryos.youtuberviewer.ui.shorts.ShortsActivity;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,6 +32,19 @@ public final class VideoNavigator {
      * @param selectedShort Short pulsado
      * @param shelf Shorts de la estantería, para seguir deslizando
      */
+    /**
+     * Abre un Short suelto (por ejemplo, un enlace compartido) en el reproductor vertical.
+     */
+    public static void openSingleShort(Context context, String videoId) {
+        VideoItem shortItem = new VideoItem();
+        shortItem.videoId = videoId;
+        shortItem.isShort = true;
+        shortItem.thumbnailUrl = "https://i.ytimg.com/vi/" + videoId + "/oar2.jpg";
+        List<VideoItem> single = new ArrayList<>();
+        single.add(shortItem);
+        openShorts(context, shortItem, single);
+    }
+
     public static void openShorts(Context context, VideoItem selectedShort, List<VideoItem> shelf) {
         context.startActivity(ShortsActivity.createIntent(context, selectedShort, shelf));
     }

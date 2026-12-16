@@ -6,6 +6,7 @@ import androidx.annotation.OptIn;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.LoadControl;
 
 /**
  * Crea los reproductores de la app con el búfer adecuado a la conexión.
@@ -28,13 +29,18 @@ public final class PlayerFactory {
      * @return Reproductor nuevo
      */
     public static ExoPlayer create(Context context, boolean slowConnection) {
-        ExoPlayer.Builder builder = new ExoPlayer.Builder(context);
-        if (slowConnection) {
-            builder.setLoadControl(new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(SLOW_MIN_BUFFER_MILLIS, SLOW_MAX_BUFFER_MILLIS,
-                            SLOW_BUFFER_FOR_PLAYBACK_MILLIS, SLOW_BUFFER_AFTER_REBUFFER_MILLIS)
-                    .build());
-        }
-        return builder.build();
+        return new ExoPlayer.Builder(context).setLoadControl(createLoadControl(slowConnection)).build();
+    }
+
+    /**
+     * @param slowConnection true para el búfer de conexión lenta
+     * @return Control de carga (cuánto se acumula antes de reproducir y tras un corte)
+     */
+    public static LoadControl createLoadControl(boolean slowConnection) {
+        if (!slowConnection) return new DefaultLoadControl();
+        return new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(SLOW_MIN_BUFFER_MILLIS, SLOW_MAX_BUFFER_MILLIS,
+                        SLOW_BUFFER_FOR_PLAYBACK_MILLIS, SLOW_BUFFER_AFTER_REBUFFER_MILLIS)
+                .build();
     }
 }

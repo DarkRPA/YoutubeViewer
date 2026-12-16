@@ -14,6 +14,9 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.preload.DefaultPreloadManager;
+import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import androidx.viewpager2.widget.ViewPager2;
@@ -65,7 +68,10 @@ import java.util.concurrent.Executors;
 public class ShortsPagerController {
 
     private static final String TAG = "ShortsPager";
-    private static final int PREFETCH_AHEAD = 2;
+    /** Cuánto de cada Short siguiente se descarga por adelantado. */
+    private static final long PRELOAD_DURATION_MILLIS = 3000;
+    /** Los Shorts a más de esta distancia por detrás liberan su precarga. */
+    private static final int KEEP_BEHIND = 2;
     private static final int LOAD_MORE_THRESHOLD = 3;
 
     /** Avisos al contenedor (fragmento o actividad). */
@@ -83,6 +89,8 @@ public class ShortsPagerController {
     private final List<ShortItemState> items = new ArrayList<>();
     private final ShortsPageAdapter adapter;
     private final ExoPlayer player;
+    private final DefaultPreloadManager preloadManager;
+    private final int preloadAhead;
     private final PlayerView playerView;
     private final YtDlpStreamExtractor streamExtractor;
     private final YoutubeRepository repository;
@@ -92,7 +100,8 @@ public class ShortsPagerController {
     /** Las extracciones se hacen de una en una: si hay que recurrir a yt-dlp, cada una arranca un proceso Python. */
     private final ExecutorService extractionExecutor = Executors.newSingleThreadExecutor();
 
-    private int currentPosition = -1;
+    /** Lo lee también el hilo de precarga (en {@link ShortsPreloadControl}). */
+    private volatile int currentPosition = -1;
     private String continuationToken;
     private boolean loadingMore;
     private boolean active = true;
@@ -106,7 +115,13 @@ public class ShortsPagerController {
         this.repository = YoutubeRepository.getInstance(context);
         this.preferences = new AppPreferences(context);
 
-        this.player = PlayerFactory.create(context, NetworkQuality.isSlowConnectionActive(context));
+        boolean slowConnection = NetworkQuality.isSlowConnectionActive(context);
+        this.preloadAhead = slowConnection ? 1 : preferences.getShortsPreloadCount();
+        // El reproductor y el gestor de precarga comparten búfer, ancho de banda y selección de pistas
+        DefaultPreloadManager.Builder preloadBuilder = new DefaultPreloadManager.Builder(context, new ShortsPreloadControl())
+                .setLoadControl(PlayerFactory.createLoadControl(slowConnection));
+        this.player = preloadBuilder.buildExoPlayer();
+        this.preloadManager = preloadBuilder.build();
         player.setRepeatMode(Player.REPEAT_MODE_ONE);
         player.addListener(new FirstFrameListener());
         player.addListener(new ShortPlaybackErrorListener());
@@ -157,6 +172,7 @@ public class ShortsPagerController {
     public void release() {
         for (BackgroundTask<?> task : runningTasks) task.cancel();
         extractionExecutor.shutdownNow();
+        preloadManager.release();
         player.release();
     }
 
@@ -178,18 +194,59 @@ public class ShortsPagerController {
         if (position < 0 || position >= items.size()) return;
         currentPosition = position;
         if (active) PlaybackSession.getInstance(context).pause();
-        player.stop();
+        preloadManager.setCurrentPlayingIndex(position);
+        preloadManager.invalidate();
         attachPlayerViewTo(position);
 
         ShortItemState state = items.get(position);
         if (state.streamInfo != null) {
             play(state);
         } else {
+            // Mientras se obtiene este Short no debe seguir sonando el anterior
+            player.stop();
+            player.clearMediaItems();
             extract(position);
         }
         if (state.votes == null) runningTasks.add(new VotesTask(position).start());
-        for (int offset = 1; offset <= PREFETCH_AHEAD; offset++) extract(position + offset);
+        for (int offset = 1; offset <= preloadAhead; offset++) extract(position + offset);
+        releaseFarPreloads(position);
         if (position >= items.size() - LOAD_MORE_THRESHOLD) loadMore();
+    }
+
+    /**
+     * Elige los streams del Short y registra su fuente en el gestor de precarga, que descargará sus primeros
+     * segundos si está entre los siguientes.
+     * @return true si se ha podido registrar
+     */
+    private boolean registerPreload(int position) {
+        ShortItemState state = items.get(position);
+        if (state.mediaSource != null) return true;
+        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(NetworkQuality.automaticMaxResolution(context),
+                HardwareCodecSupport.getPlayableCodecs(), preferences.getPreferredCodec());
+        SelectedStreams selectedStreams = selector.select(state.streamInfo);
+        if (selectedStreams == null) {
+            state.errorMessage = context.getString(R.string.player_no_playable_format);
+            refreshPage(position);
+            return false;
+        }
+        state.mediaSource = StreamMediaSourceFactory.create(selectedStreams);
+        state.mediaKey = state.mediaSource.getMediaItem();
+        preloadManager.add(state.mediaSource, position);
+        preloadManager.invalidate();
+        return true;
+    }
+
+    private void unregisterPreload(ShortItemState state) {
+        if (state.mediaSource != null) preloadManager.remove(state.mediaSource);
+        state.mediaSource = null;
+        state.mediaKey = null;
+    }
+
+    /** Libera la precarga de los Shorts que han quedado muy atrás (se rehace si se vuelve a ellos). */
+    private void releaseFarPreloads(int position) {
+        for (int index = 0; index < position - KEEP_BEHIND; index++) {
+            if (items.get(index).mediaSource != null) unregisterPreload(items.get(index));
+        }
     }
 
     private void attachPlayerViewTo(int position) {
@@ -204,16 +261,13 @@ public class ShortsPagerController {
         holder.playerContainer.addView(playerView);
     }
 
+    /**
+     * Reproduce el Short actual usando su fuente precargada (empieza al instante si ya tiene datos).
+     */
     private void play(ShortItemState state) {
-        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(NetworkQuality.automaticMaxResolution(context),
-                HardwareCodecSupport.getPlayableCodecs(), preferences.getPreferredCodec());
-        SelectedStreams selectedStreams = selector.select(state.streamInfo);
-        if (selectedStreams == null) {
-            state.errorMessage = context.getString(R.string.player_no_playable_format);
-            refreshPage(currentPosition);
-            return;
-        }
-        player.setMediaSource(StreamMediaSourceFactory.create(selectedStreams));
+        if (!registerPreload(currentPosition)) return;
+        MediaSource preloaded = preloadManager.getMediaSource(state.mediaKey);
+        player.setMediaSource(preloaded != null ? preloaded : state.mediaSource);
         player.prepare();
         player.setPlayWhenReady(active);
     }
@@ -244,6 +298,7 @@ public class ShortsPagerController {
                 + "): " + PlaybackErrors.describe(error), error);
         if (PlaybackErrors.isHttpError(error) && fromFastPath) {
             FastPathHealth.recordStreamFailure();
+            unregisterPreload(state);
             state.streamInfo = null;
             extract(currentPosition, true);
             return;
@@ -392,7 +447,11 @@ public class ShortsPagerController {
             state.extracting = false;
             state.streamInfo = streamInfo;
             refreshPage(position);
-            if (position == currentPosition) play(state);
+            if (position == currentPosition) {
+                play(state);
+            } else {
+                registerPreload(position);
+            }
         }
 
         @Override
@@ -461,6 +520,23 @@ public class ShortsPagerController {
     }
 
     // ---------------------------------------------------------------- Listeners
+
+    /**
+     * Indica al gestor de precarga cuánto descargar de cada Short según su distancia al actual:
+     * los {@code preloadAhead} siguientes, sus primeros segundos; el anterior, solo preparado (volver es inmediato).
+     */
+    private class ShortsPreloadControl
+            implements TargetPreloadStatusControl<Integer, DefaultPreloadManager.PreloadStatus> {
+        @Override
+        public DefaultPreloadManager.PreloadStatus getTargetPreloadStatus(Integer index) {
+            int distance = index - currentPosition;
+            if (distance >= 1 && distance <= preloadAhead) {
+                return DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(PRELOAD_DURATION_MILLIS);
+            }
+            if (distance == -1) return DefaultPreloadManager.PreloadStatus.SOURCE_PREPARED;
+            return null;
+        }
+    }
 
     private class PageChangeListener extends ViewPager2.OnPageChangeCallback {
         @Override

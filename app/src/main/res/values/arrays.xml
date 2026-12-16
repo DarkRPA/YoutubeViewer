@@ -50,6 +50,17 @@
         <item>interaction</item>
     </string-array>
 
+    <string-array name="shorts_preload_entries">
+        <item>1 (menos datos)</item>
+        <item>3 (recomendado)</item>
+        <item>5 (deslizamiento más rápido, más datos)</item>
+    </string-array>
+    <string-array name="shorts_preload_values">
+        <item>1</item>
+        <item>3</item>
+        <item>5</item>
+    </string-array>
+
     <string-array name="playback_method_entries">
         <item>yt-dlp: el más compatible, puede tardar unos segundos</item>
         <item>Rápido: arranque casi inmediato (si un vídeo falla, se usa yt-dlp)</item>

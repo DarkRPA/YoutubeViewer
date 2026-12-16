@@ -53,6 +53,7 @@ public class VideoItemParser {
         item.isLive = hasLiveBadge(JsonNavigator.array(renderer, "badges"));
         item.isShort = isShortsUrl(JsonNavigator.string(renderer, "navigationEndpoint", "commandMetadata",
                 "webCommandMetadata", "url"));
+        markAsShortIfReelEndpoint(item, JsonNavigator.object(renderer, "navigationEndpoint", "reelWatchEndpoint"));
         return item;
     }
 
@@ -95,7 +96,20 @@ public class VideoItemParser {
         } else if (badgeText != null) {
             item.isLive = true;
         }
+        markAsShortIfReelEndpoint(item, JsonNavigator.object(lockup, "rendererContext", "commandContext", "onTap",
+                "innertubeCommand", "reelWatchEndpoint"));
         return item;
+    }
+
+    /**
+     * Algunos Shorts llegan en tarjetas genéricas y solo se distinguen porque al tocarlos abren el
+     * reproductor de Shorts ({@code reelWatchEndpoint}): se marcan como Shorts para abrirlos en vertical.
+     */
+    private void markAsShortIfReelEndpoint(VideoItem item, JsonObject reelWatchEndpoint) {
+        if (reelWatchEndpoint == null) return;
+        item.isShort = true;
+        item.durationText = null;
+        item.shortsSequenceParams = JsonNavigator.string(reelWatchEndpoint, "sequenceParams");
     }
 
     /**

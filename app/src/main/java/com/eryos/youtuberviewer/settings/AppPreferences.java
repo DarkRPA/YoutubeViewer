@@ -19,6 +19,8 @@ public class AppPreferences {
     public static final String KEY_GAME_SOUNDS_ENABLED = "game_sounds_enabled";
     public static final String KEY_CONNECTION_MODE = "connection_mode";
     public static final String KEY_PLAYBACK_METHOD = "playback_method";
+    public static final String KEY_SHORTS_PRELOAD_COUNT = "shorts_preload_count";
+    private static final int DEFAULT_SHORTS_PRELOAD_COUNT = 3;
     public static final String PLAYBACK_METHOD_YTDLP = "ytdlp";
     public static final String PLAYBACK_METHOD_FAST = "fast";
     public static final String KEY_MAX_VIDEO_HEIGHT = "max_video_height";
@@ -89,6 +91,18 @@ public class AppPreferences {
      */
     public boolean isFastPlaybackEnabled() {
         return PLAYBACK_METHOD_FAST.equals(preferences.getString(KEY_PLAYBACK_METHOD, PLAYBACK_METHOD_YTDLP));
+    }
+
+    /**
+     * @return Cuántos Shorts siguientes se precargan para que el deslizamiento sea inmediato
+     */
+    public int getShortsPreloadCount() {
+        String storedValue = preferences.getString(KEY_SHORTS_PRELOAD_COUNT, String.valueOf(DEFAULT_SHORTS_PRELOAD_COUNT));
+        try {
+            return Math.max(1, Integer.parseInt(storedValue));
+        } catch (NumberFormatException invalidValue) {
+            return DEFAULT_SHORTS_PRELOAD_COUNT;
+        }
     }
 
     /**

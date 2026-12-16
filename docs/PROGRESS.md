@@ -399,3 +399,17 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 4. **Likes/dislikes**: el sandbox no resuelve returnyoutubedislikeapi.com, causa no confirmada. Se envía User-Agent de
    navegador + Accept JSON (posible bloqueo de Cloudflare al UA de OkHttp); el log incluye el código HTTP. Respaldo:
    `WatchPage.likeCountText` (likes de YouTube, `likeButtonViewModel`), mostrado si RYD falla.
+
+### v2-19 — Shorts con precarga real (HECHO)
+- `ShortsPagerController` usa `DefaultPreloadManager` de media3 1.8 (API verificada con javap): el reproductor y el
+  gestor se crean con el mismo `DefaultPreloadManager.Builder` (comparten búfer/ancho de banda/selector).
+  `ShortsPreloadControl` (TargetPreloadStatusControl): los N siguientes → `specifiedRangeLoaded(3000 ms)`, el anterior
+  → `SOURCE_PREPARED`, el resto nada. Cada Short con stream se registra (`preloadManager.add(source, índice)`), al
+  cambiar de página `setCurrentPlayingIndex` + `invalidate`, y se reproduce con `getMediaSource(clave)`. Los que quedan
+  a más de 2 por detrás se liberan (`remove`). Al cambiar a un Short sin stream se detiene el anterior.
+- N configurable: ajuste `shorts_preload_count` (1/3/5, por defecto 3; 1 en conexión lenta). Depende de "Desactivar
+  Shorts" (con `disableDependentsState`).
+- `PlayerFactory.createLoadControl` (compartido por vídeos y Shorts).
+- "Los Shorts se cargan como vídeos normales": los que llegan en `lockupViewModel`/`videoRenderer` y solo se distinguen
+  por `reelWatchEndpoint` ahora se marcan como Shorts (con sequenceParams) → abren el reproductor vertical. Los enlaces
+  compartidos `/shorts/ID` también (`VideoNavigator.openSingleShort`). Test añadido; smoke test real OK.

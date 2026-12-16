@@ -40,9 +40,18 @@
     <PreferenceCategory app:title="Contenido">
         <SwitchPreferenceCompat
             app:defaultValue="false"
+            app:disableDependentsState="true"
             app:key="hide_shorts"
             app:summary="Oculta la pestaña de Shorts y los elimina del inicio, suscripciones, búsquedas y recomendados"
             app:title="Desactivar Shorts por completo" />
+        <ListPreference
+            app:defaultValue="3"
+            app:dependency="hide_shorts"
+            app:entries="@array/shorts_preload_entries"
+            app:entryValues="@array/shorts_preload_values"
+            app:key="shorts_preload_count"
+            app:title="Shorts precargados"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="game_sounds_enabled"

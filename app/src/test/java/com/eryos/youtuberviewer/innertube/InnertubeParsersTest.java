@@ -150,6 +150,16 @@ public class InnertubeParsersTest {
     }
 
     @Test
+    public void lockupThatOpensTheShortsPlayerIsAShort() {
+        String json = "{\"lockupViewModel\":{\"contentType\":\"LOCKUP_CONTENT_TYPE_VIDEO\",\"contentId\":\"abc\","
+                + "\"rendererContext\":{\"commandContext\":{\"onTap\":{\"innertubeCommand\":{\"reelWatchEndpoint\":"
+                + "{\"videoId\":\"abc\",\"sequenceParams\":\"SEQ\"}}}}}}}";
+        FeedPage page = new RendererWalker(rules).extractFeedPage(JsonParser.parseString(json));
+        assertTrue(page.items.get(0).isShort);
+        assertEquals("SEQ", page.items.get(0).shortsSequenceParams);
+    }
+
+    @Test
     public void rulesJsonOverridesOnlyGivenFields() {
         InnertubeRules overridden = InnertubeRules.fromJson("{\"lockupKeys\":[\"newLockupModel\"]}");
         assertEquals(1, overridden.lockupKeys.size());

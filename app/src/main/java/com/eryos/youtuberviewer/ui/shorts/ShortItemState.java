@@ -1,5 +1,8 @@
 package com.eryos.youtuberviewer.ui.shorts;
 
+import androidx.media3.common.MediaItem;
+import androidx.media3.exoplayer.source.MediaSource;
+
 import com.eryos.youtuberviewer.extractor.StreamInfo;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.ryd.VideoVotes;
@@ -18,6 +21,10 @@ public class ShortItemState {
     public boolean extracting;
     /** Mensaje de error de extracción o null. */
     public String errorMessage;
+    /** Fuente registrada en el gestor de precarga (null si aún no hay stream o se ha liberado). */
+    public MediaSource mediaSource;
+    /** Clave con la que el gestor de precarga identifica la fuente. */
+    public MediaItem mediaKey;
 
     public ShortItemState(VideoItem item) {
         this.item = item;
