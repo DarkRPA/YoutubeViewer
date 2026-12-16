@@ -100,6 +100,7 @@ public class WatchActivity extends AppCompatActivity {
     private String relatedContinuationToken;
     private boolean loadingMoreRelated;
     private boolean alreadyRetriedAfterExpiredUrl;
+    private boolean playbackFailed;
     private long resumePositionMillis;
     private final List<BackgroundTask<?>> runningTasks = new ArrayList<>();
 
@@ -132,11 +133,9 @@ public class WatchActivity extends AppCompatActivity {
         streamExtractor = new YtDlpStreamExtractor(this);
         repository = YoutubeRepository.getInstance(this);
         session = PlaybackSession.getInstance(this);
-        session.startNewVideo(videoId, knownTitle);
 
         bindViews(knownTitle);
-        createPlayer();
-        configureDetailsList(knownTitle);
+        configurePlayerView();
 
         layoutController = new WatchLayoutController(this, (ConstraintLayout) findViewById(R.id.watch_root));
         layoutController.setLandscape(isLandscape(getResources().getConfiguration()));
@@ -146,10 +145,58 @@ public class WatchActivity extends AppCompatActivity {
         commentsController = new CommentsPanelController(this, findViewById(R.id.comments_panel));
         getOnBackPressedDispatcher().addCallback(this, new WatchBackPressedCallback());
 
-        startStreamExtraction();
+        openVideo(videoId, knownTitle);
+    }
+
+    /**
+     * Los vídeos relacionados se abren en esta misma pantalla ({@code singleTop}) en lugar de apilarse.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String newVideoId = intent.getStringExtra(EXTRA_VIDEO_ID);
+        if (newVideoId == null || newVideoId.equals(videoId)) return;
+        resumePositionMillis = 0;
+        openVideo(newVideoId, intent.getStringExtra(EXTRA_TITLE));
+    }
+
+    /**
+     * Muestra un vídeo. Si la sesión ya lo tiene cargado (se vuelve desde el mini-reproductor) se reutiliza
+     * tal cual, sin volver a extraer el stream; si no, se empieza de cero.
+     */
+    private void openVideo(String newVideoId, String knownTitle) {
+        for (BackgroundTask<?> task : runningTasks) task.cancel();
+        runningTasks.clear();
+        videoId = newVideoId;
+        currentStreamInfo = null;
+        relatedContinuationToken = null;
+        loadingMoreRelated = false;
+        alreadyRetriedAfterExpiredUrl = false;
+        playbackFailed = false;
+        errorPanel.setVisibility(View.GONE);
+        debugOverlay.setText(null);
+        layoutController.setCommentsOpen(false);
+        commentsController.setCommentsSource(null);
+        configureDetailsList(knownTitle);
+
+        if (session.hasStreamFor(newVideoId)) {
+            attachToSessionPlayer();
+            loadingOverlay.hide();
+            currentStreamInfo = session.getQualityController().getStreamInfo();
+            playerTitle.setText(session.getTitle());
+            headerAdapter.setTitle(session.getTitle());
+            debugOverlay.setText(session.getQualityController().getCurrentStreams().describe());
+            showSponsorMarkers(session.getSponsorSegments());
+        } else {
+            playerTitle.setText(knownTitle);
+            session.startNewVideo(newVideoId, knownTitle);
+            attachToSessionPlayer();
+            startStreamExtraction();
+            if (preferences.isSponsorBlockEnabled()) runningTasks.add(new SponsorBlockTask().start());
+        }
         runningTasks.add(new WatchPageTask().start());
         runningTasks.add(new VotesTask().start());
-        if (preferences.isSponsorBlockEnabled()) runningTasks.add(new SponsorBlockTask().start());
     }
 
     @Override
@@ -178,18 +225,14 @@ public class WatchActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onStop() {
-        super.onStop();
-        if (player != null) player.pause();
-    }
-
-    @Override
     protected void onDestroy() {
         for (BackgroundTask<?> task : runningTasks) task.cancel();
         commentsController.cancel();
-        player.removeListener(playbackErrorListener);
+        if (player != null) player.removeListener(playbackErrorListener);
         playerView.setPlayer(null);
-        if (isFinishing()) session.close();
+        // Al salir el vídeo sigue en el mini-reproductor, salvo que no haya llegado a cargarse o haya fallado
+        boolean nothingToMinimize = !session.hasStreamFor(videoId) || playbackFailed;
+        if (isFinishing() && nothingToMinimize) session.close();
         super.onDestroy();
     }
 
@@ -202,6 +245,8 @@ public class WatchActivity extends AppCompatActivity {
         errorPanel = findViewById(R.id.player_error_panel);
         errorMessage = findViewById(R.id.player_error_message);
         detailsList = findViewById(R.id.watch_details_list);
+        detailsList.setLayoutManager(new LinearLayoutManager(this));
+        detailsList.addOnScrollListener(new RelatedInfiniteScrollListener());
         playerTitle.setText(knownTitle);
 
         findViewById(R.id.player_back_button).setOnClickListener(new ClickAction(ClickAction.BACK));
@@ -213,25 +258,35 @@ public class WatchActivity extends AppCompatActivity {
         findViewById(R.id.comments_close_button).setOnClickListener(new ClickAction(ClickAction.CLOSE_COMMENTS));
     }
 
-    /**
-     * Conecta la vista al reproductor de la sesión compartida.
-     */
-    private void createPlayer() {
-        player = session.getPlayer();
-        player.addListener(playbackErrorListener);
-        playerView.setPlayer(player);
+    private void configurePlayerView() {
         playerView.setControllerVisibilityListener(new TopBarVisibilitySync());
         playerView.setFullscreenButtonClickListener(new FullscreenButtonListener());
-        playerView.setOnTouchListener(new DoubleTapSeekHandler(this, playerView, player,
-                (TextView) findViewById(R.id.seek_indicator_back), (TextView) findViewById(R.id.seek_indicator_forward)));
     }
 
+    /**
+     * Conecta la vista al reproductor de la sesión compartida. Se repite al cambiar de vídeo porque la
+     * sesión puede recrear el reproductor (por ejemplo, al pasar a conexión lenta).
+     */
+    private void attachToSessionPlayer() {
+        ExoPlayer sessionPlayer = session.getPlayer();
+        if (player != sessionPlayer) {
+            if (player != null) player.removeListener(playbackErrorListener);
+            player = sessionPlayer;
+            player.addListener(playbackErrorListener);
+            playerView.setOnTouchListener(new DoubleTapSeekHandler(this, playerView, player,
+                    (TextView) findViewById(R.id.seek_indicator_back), (TextView) findViewById(R.id.seek_indicator_forward)));
+        }
+        playerView.setPlayer(player);
+    }
+
+    /**
+     * Crea la cabecera y la lista de relacionados del vídeo actual (se rehace al cambiar de vídeo).
+     */
     private void configureDetailsList(String knownTitle) {
         headerAdapter = new WatchHeaderAdapter(new HeaderActionsHandler(), knownTitle);
         relatedAdapter = new FeedAdapter(new RelatedVideoClickListener());
-        detailsList.setLayoutManager(new LinearLayoutManager(this));
         detailsList.setAdapter(new ConcatAdapter(headerAdapter, relatedAdapter));
-        detailsList.addOnScrollListener(new RelatedInfiniteScrollListener());
+        detailsList.scrollToPosition(0);
     }
 
     private static boolean isLandscape(Configuration configuration) {
@@ -315,6 +370,7 @@ public class WatchActivity extends AppCompatActivity {
     }
 
     private void showPlaybackError(String message) {
+        playbackFailed = true;
         loadingOverlay.hide();
         errorPanel.setVisibility(View.VISIBLE);
         errorMessage.setText(message);
@@ -339,6 +395,7 @@ public class WatchActivity extends AppCompatActivity {
 
     private void showWatchPage(WatchPage page) {
         headerAdapter.setWatchPage(page);
+        session.updateMetadata(page.title, page.channelName);
         if (page.title != null && currentStreamInfo == null) playerTitle.setText(page.title);
         relatedContinuationToken = page.related.continuationToken;
         relatedAdapter.replaceAll(page.related.items);
@@ -355,6 +412,13 @@ public class WatchActivity extends AppCompatActivity {
 
     private void applySponsorSegments(List<SponsorSegment> segments) {
         session.setSponsorSegments(segments);
+        showSponsorMarkers(segments);
+    }
+
+    /**
+     * Marca en la barra de progreso dónde empieza cada segmento de SponsorBlock.
+     */
+    private void showSponsorMarkers(List<SponsorSegment> segments) {
         long[] markerPositions = new long[segments.size()];
         boolean[] markerPlayed = new boolean[segments.size()];
         for (int index = 0; index < segments.size(); index++) {

@@ -311,3 +311,15 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   10 s para reanudar tras corte). `RebufferDetector`: 2 cortes en 60 s (sin contar los saltos del usuario) → baja
   un escalón con aviso. También aplicado a Shorts (máx. 480p y búfer).
 - Tests: `StreamQualityControllerTest`, `RebufferDetectorTest`.
+
+### v2-12 — Mini-reproductor (HECHO)
+- `WatchActivity` ya no cierra la sesión al salir: el vídeo sigue en el mini-reproductor (solo se cierra si no
+  llegó a cargarse o falló). `launchMode=singleTop` + `onNewIntent`: los relacionados se abren en la misma pantalla.
+  `openVideo()`: si `PlaybackSession.hasStreamFor(id)` reutiliza reproductor, calidad y SponsorBlock sin extraer de
+  nuevo; si no, `startNewVideo` + extracción. `attachToSessionPlayer()` reengancha la vista si la sesión recreó el
+  reproductor (cambio a conexión lenta).
+- `ui/MiniPlayerController` + `view_mini_player` (entre el contenido y la barra inferior de `MainActivity`): vídeo
+  (texture_view), título, canal, reproducir/pausa, cerrar y progreso morado; tocar → vuelve al vídeo.
+  Se conecta en `onResume` y suelta el reproductor en `onPause` (lo toma la pantalla del vídeo).
+- Pausa automática: `YoutuberViewerApplication.BackgroundPlaybackPauser` (al no quedar pantallas visibles de la app),
+  y al reproducir Shorts o vídeos descargados.

@@ -1,7 +1,10 @@
 package com.eryos.youtuberviewer;
 
+import android.app.Activity;
 import android.app.Application;
+import android.os.Bundle;
 
+import com.eryos.youtuberviewer.player.PlaybackSession;
 import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
 import com.eryos.youtuberviewer.updates.UpdateScheduler;
 
@@ -21,6 +24,48 @@ public class YoutuberViewerApplication extends Application {
         super.onCreate();
         startupExecutor.execute(new AdBlockRulesLoadTask());
         UpdateScheduler.schedulePeriodicUpdates(this);
+        registerActivityLifecycleCallbacks(new BackgroundPlaybackPauser());
+    }
+
+    /**
+     * Cuenta las pantallas visibles de la app; cuando no queda ninguna (el usuario ha salido de la app),
+     * pausa el vídeo de la sesión para que no siga sonando en segundo plano.
+     */
+    private class BackgroundPlaybackPauser implements ActivityLifecycleCallbacks {
+        private int startedActivities;
+
+        @Override
+        public void onActivityStarted(Activity activity) {
+            startedActivities++;
+        }
+
+        @Override
+        public void onActivityStopped(Activity activity) {
+            startedActivities--;
+            if (startedActivities <= 0 && !activity.isChangingConfigurations()) {
+                PlaybackSession.getInstance(YoutuberViewerApplication.this).pause();
+            }
+        }
+
+        @Override
+        public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
+        }
+
+        @Override
+        public void onActivityResumed(Activity activity) {
+        }
+
+        @Override
+        public void onActivityPaused(Activity activity) {
+        }
+
+        @Override
+        public void onActivitySaveInstanceState(Activity activity, Bundle outState) {
+        }
+
+        @Override
+        public void onActivityDestroyed(Activity activity) {
+        }
     }
 
     /**

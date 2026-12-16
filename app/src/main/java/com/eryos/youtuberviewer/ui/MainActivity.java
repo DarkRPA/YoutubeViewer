@@ -57,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private AppPreferences preferences;
     private String currentTabTag = TAG_HOME;
     private Boolean lastShortsHiddenSetting;
+    private MiniPlayerController miniPlayer;
     private ActivityResultLauncher<Intent> loginLauncher;
 
     @Override
@@ -73,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.main_toolbar);
         toolbar.setOnMenuItemClickListener(new ToolbarMenuClickListener());
 
+        miniPlayer = new MiniPlayerController(this, findViewById(R.id.mini_player));
         bottomNavigation = findViewById(R.id.bottom_navigation);
         bottomNavigation.setOnItemSelectedListener(new BottomNavigationSelectionListener());
         bottomNavigation.setOnItemReselectedListener(new BottomNavigationReselectionListener());
@@ -98,6 +100,13 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         applyShortsVisibility();
+        miniPlayer.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        miniPlayer.onPause();
+        super.onPause();
     }
 
     @Override

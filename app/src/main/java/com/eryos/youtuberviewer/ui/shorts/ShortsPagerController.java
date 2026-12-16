@@ -30,6 +30,7 @@ import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.innertube.model.WatchPage;
 import com.eryos.youtuberviewer.player.NetworkQuality;
+import com.eryos.youtuberviewer.player.PlaybackSession;
 import com.eryos.youtuberviewer.player.PlayerFactory;
 import com.eryos.youtuberviewer.player.StreamMediaSourceFactory;
 import com.eryos.youtuberviewer.ryd.ReturnYouTubeDislikeClient;
@@ -144,6 +145,7 @@ public class ShortsPagerController {
     /** La pantalla vuelve a verse. */
     public void resume() {
         active = true;
+        PlaybackSession.getInstance(context).pause();
         if (currentPosition >= 0 && items.get(currentPosition).streamInfo != null) player.play();
     }
 
@@ -171,6 +173,7 @@ public class ShortsPagerController {
     private void onPageShown(int position) {
         if (position < 0 || position >= items.size()) return;
         currentPosition = position;
+        if (active) PlaybackSession.getInstance(context).pause();
         player.stop();
         attachPlayerViewTo(position);
 

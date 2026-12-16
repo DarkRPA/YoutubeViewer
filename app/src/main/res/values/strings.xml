@@ -86,4 +86,6 @@
     <string name="quality_resolution">%1$dp</string>
     <string name="quality_not_ready">La calidad podrá elegirse cuando el vídeo esté cargado</string>
     <string name="quality_auto_reduced">Conexión lenta: calidad reducida a %1$dp</string>
+    <string name="mini_player_play_pause">Reproducir o pausar</string>
+    <string name="mini_player_close">Cerrar vídeo</string>
 </resources>

@@ -46,6 +46,7 @@
             android:name=".player.WatchActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:exported="false"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.YoutuberViewer.Player" />
 
         <activity

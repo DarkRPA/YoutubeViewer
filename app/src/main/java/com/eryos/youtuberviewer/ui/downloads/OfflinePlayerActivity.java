@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 
 import com.eryos.youtuberviewer.R;
+import com.eryos.youtuberviewer.player.PlaybackSession;
 import com.eryos.youtuberviewer.ui.watch.DoubleTapSeekHandler;
 
 /**
@@ -56,6 +57,7 @@ public class OfflinePlayerActivity extends AppCompatActivity {
         playerView.setOnTouchListener(new DoubleTapSeekHandler(this, playerView, player,
                 (TextView) findViewById(R.id.seek_indicator_back), (TextView) findViewById(R.id.seek_indicator_forward)));
 
+        PlaybackSession.getInstance(this).pause();
         player.setMediaItem(MediaItem.fromUri(getIntent().getData()));
         player.prepare();
         player.play();
