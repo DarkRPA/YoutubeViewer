@@ -34,6 +34,13 @@ public class SelectedStreams {
     }
 
     /**
+     * @return true si el vídeo es una lista HLS (directos): se reproduce con HlsMediaSource
+     */
+    public boolean isHls() {
+        return videoFormat.isHls();
+    }
+
+    /**
      * @return Descripción legible para la superposición de depuración del reproductor
      */
     public String describe() {

@@ -100,6 +100,19 @@ public class BestBitrateFormatSelectorTest {
         assertNull(selected.getAudioFormat());
     }
 
+    @Test
+    public void livestreamFallsBackToBestHlsVariant() {
+        StreamInfo live = new Gson().fromJson("{\"id\":\"live\",\"formats\":["
+                + format("93", "m3u8_native", "avc1.4D401E", "mp4a.40.2", 360, 30, 900, null, null, "SDR")
+                + "," + format("96", "m3u8_native", "avc1.640028", "mp4a.40.2", 1080, 30, 4500, null, null, "SDR")
+                + "," + format("300", "m3u8_native", "avc1.640032", "mp4a.40.2", 1440, 60, 9000, null, null, "SDR")
+                + "]}", StreamInfo.class);
+        SelectedStreams selected = new BestBitrateFormatSelector(1080, EnumSet.of(VideoCodecFamily.AVC), null).select(live);
+
+        assertEquals("96", selected.getVideoFormat().formatId);
+        assertTrue(selected.isHls());
+    }
+
     private static String format(String id, String protocol, String vcodec, String acodec, Integer height,
                                  Integer fps, double tbr, Double abr, Integer languagePreference, String dynamicRange) {
         return "{\"format_id\":\"" + id + "\",\"url\":\"https://rr1.googlevideo.com/" + id + "\""

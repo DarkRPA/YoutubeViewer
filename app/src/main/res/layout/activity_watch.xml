@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/watch_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_dark">
+
+    <!-- Línea guía que separa vídeo y comentarios en horizontal: 1.0 = cerrado, 0.65 = abierto -->
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/comments_guideline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="1.0" />
+
+    <FrameLayout
+        android:id="@+id/player_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@android:color/black"
+        app:layout_constraintDimensionRatio="H,16:9"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/player_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:buffered_color="#668B5CF6"
+            app:played_color="@color/purple_primary"
+            app:scrubber_color="@color/purple_secondary"
+            app:show_buffering="when_playing"
+            app:show_subtitle_button="false"
+            app:unplayed_color="#4DFFFFFF" />
+
+        <TextView
+            android:id="@+id/seek_indicator_back"
+            style="@style/YoutuberViewer.SeekIndicator"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="32dp" />
+
+        <TextView
+            android:id="@+id/seek_indicator_forward"
+            style="@style/YoutuberViewer.SeekIndicator"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="32dp" />
+
+        <LinearLayout
+            android:id="@+id/player_top_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:background="@drawable/bg_top_scrim"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingBottom="12dp">
+
+            <ImageButton
+                android:id="@+id/player_back_button"
+                style="@style/YoutuberViewer.PlayerIconButton"
+                android:contentDescription="@string/player_back"
+                android:src="@drawable/ic_arrow_back" />
+
+            <TextView
+                android:id="@+id/player_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@android:color/white"
+                android:textSize="15sp" />
+
+            <ImageButton
+                android:id="@+id/player_comments_button"
+                style="@style/YoutuberViewer.PlayerIconButton"
+                android:contentDescription="@string/comments_title"
+                android:src="@drawable/ic_comments" />
+
+            <ImageButton
+                android:id="@+id/player_info_button"
+                style="@style/YoutuberViewer.PlayerIconButton"
+                android:contentDescription="@string/player_stream_info"
+                android:src="@drawable/ic_info" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/stream_debug_overlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="56dp"
+            android:background="#B0000000"
+            android:fontFamily="monospace"
+            android:padding="8dp"
+            android:textColor="@color/purple_secondary"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/player_loading_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/surface_dark">
+
+            <LinearLayout
+                android:id="@+id/player_loading_message"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:indeterminate="true" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/player_extracting"
+                    android:textColor="@color/on_surface_variant_dark" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/player_error_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/surface_dark"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/player_error_message"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textColor="@android:color/white" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/player_retry_button"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/player_retry" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/player_external_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/player_open_in_webview" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/watch_details_list"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="?android:attr/colorBackground"
+        android:clipToPadding="false"
+        android:paddingBottom="16dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/player_container" />
+
+    <include
+        android:id="@+id/comments_panel"
+        layout="@layout/view_comments_panel"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/player_container" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

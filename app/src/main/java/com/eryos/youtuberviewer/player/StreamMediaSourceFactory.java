@@ -6,6 +6,7 @@ import androidx.annotation.OptIn;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
@@ -36,6 +37,7 @@ public final class StreamMediaSourceFactory {
      * @return Fuente lista para {@code ExoPlayer.setMediaSource}
      */
     public static MediaSource create(SelectedStreams selectedStreams) {
+        if (selectedStreams.isHls()) return createHlsSource(selectedStreams.getVideoFormat());
         MediaSource videoSource = createProgressiveSource(selectedStreams.getVideoFormat());
         if (!selectedStreams.hasSeparateAudio()) return videoSource;
 
@@ -44,10 +46,23 @@ public final class StreamMediaSourceFactory {
     }
 
     /**
+     * Fuente HLS para directos.
+     */
+    private static MediaSource createHlsSource(StreamFormat format) {
+        MediaItem mediaItem = MediaItem.fromUri(Uri.parse(format.url));
+        return new HlsMediaSource.Factory(createDataSourceFactory(format)).createMediaSource(mediaItem);
+    }
+
+    /**
      * Crea una fuente progresiva HTTP con las cabeceras que yt-dlp indica para el formato
      * (el User-Agent debe coincidir con el usado en la extracción o googlevideo responde 403).
      */
     private static MediaSource createProgressiveSource(StreamFormat format) {
+        MediaItem mediaItem = MediaItem.fromUri(Uri.parse(format.url));
+        return new ProgressiveMediaSource.Factory(createDataSourceFactory(format)).createMediaSource(mediaItem);
+    }
+
+    private static DefaultHttpDataSource.Factory createDataSourceFactory(StreamFormat format) {
         Map<String, String> headers = new HashMap<>();
         if (format.httpHeaders != null) headers.putAll(format.httpHeaders);
         String userAgent = headers.remove(USER_AGENT_HEADER);
@@ -58,8 +73,6 @@ public final class StreamMediaSourceFactory {
                 .setReadTimeoutMs(READ_TIMEOUT_MILLIS)
                 .setDefaultRequestProperties(headers);
         if (userAgent != null) dataSourceFactory.setUserAgent(userAgent);
-
-        MediaItem mediaItem = MediaItem.fromUri(Uri.parse(format.url));
-        return new ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem);
+        return dataSourceFactory;
     }
 }

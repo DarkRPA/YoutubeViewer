@@ -179,3 +179,23 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 - `MainActivity.startLogin()` público (lo usa el estado "Inicia sesión" del feed).
 - `VideoNavigator.openShorts` aún abre el reproductor normal (se cambia en v2-5).
 - Tests: `FeedRowTest` (2). Total 32.
+
+### v2-4 — Pantalla de vídeo (HECHO)
+- `player/WatchActivity` sustituye a `NativePlayerActivity`. En paralelo: yt-dlp (stream), `loadWatchPage`
+  (detalles + relacionados + token comentarios), RYD (votos), SponsorBlock. `VideoNavigator.openVideo` la abre.
+- Barra de progreso morada: atributos `played_color/scrubber_color/buffered_color` en el `PlayerView`
+  (se propagan al `DefaultTimeBar` del controlador por defecto). Botón de pantalla completa del controlador →
+  alterna orientación. Barra superior propia (volver, título, comentarios, info del stream) sincronizada con los
+  controles.
+- `ui/watch/DoubleTapSeekHandler` (OnTouchListener del PlayerView): toque = mostrar/ocultar controles; doble toque
+  en el 38 % izquierdo/derecho = ∓10 s; toques seguidos suman (ventana 650 ms); burbuja morada "« 20 s".
+- `WatchLayoutController` (ConstraintSet + transiciones): vertical = vídeo 16:9 + detalles; comentarios suben
+  desde abajo sobre los detalles. Horizontal = vídeo a pantalla completa; con comentarios la guía pasa a 0,65 y el
+  panel ocupa el 35 % derecho (estilo Twitch, opción B). `configChanges` evita recrear el reproductor al rotar.
+- `WatchHeaderAdapter` (título, vistas·fecha, likes/dislikes RYD con `LinearProgressIndicator` animado, canal,
+  Comentarios/Descargar/Compartir, descripción desplegable) + `FeedAdapter` de relacionados en `ConcatAdapter`
+  con scroll infinito. `CountFormatter` (CompactDecimalFormat).
+- `CommentsPanelController` + `CommentsAdapter` (avatar, autor · Creador · fecha, texto, likes, nº respuestas),
+  carga perezosa al abrir y paginación. Reutilizable en Shorts.
+- Directos: soporte HLS (`media3-exoplayer-hls`, `BestBitrateFormatSelector.selectBestHls`). Test añadido.
+- Atrás: cierra comentarios → sale de horizontal → cierra.

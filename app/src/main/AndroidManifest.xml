@@ -43,7 +43,7 @@
             tools:node="merge" />
 
         <activity
-            android:name=".player.NativePlayerActivity"
+            android:name=".player.WatchActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:exported="false"
             android:theme="@style/Theme.YoutuberViewer.Player" />

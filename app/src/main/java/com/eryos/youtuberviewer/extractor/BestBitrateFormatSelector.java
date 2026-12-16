@@ -50,7 +50,28 @@ public class BestBitrateFormatSelector {
 
         StreamFormat bestCombined = selectBestCombined(formats);
         if (bestCombined != null) return new SelectedStreams(bestCombined, null);
+
+        StreamFormat bestHls = selectBestHls(formats);
+        if (bestHls != null) return new SelectedStreams(bestHls, null);
         return null;
+    }
+
+    /**
+     * Respaldo para directos: yt-dlp solo ofrece variantes HLS con vídeo y audio juntos.
+     * Se elige la de mayor resolución permitida y, a igualdad, la de mayor bitrate.
+     */
+    StreamFormat selectBestHls(List<StreamFormat> formats) {
+        StreamFormat best = null;
+        for (StreamFormat format : formats) {
+            if (!format.isHls() || StreamFormat.NO_CODEC.equals(format.vcodec)) continue;
+            if (format.getHeightOrZero() > maxHeight) continue;
+            if (best == null || format.getHeightOrZero() > best.getHeightOrZero()
+                    || format.getHeightOrZero() == best.getHeightOrZero()
+                    && format.getTotalBitrateOrZero() > best.getTotalBitrateOrZero()) {
+                best = format;
+            }
+        }
+        return best;
     }
 
     /**

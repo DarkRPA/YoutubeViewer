@@ -3,7 +3,7 @@ package com.eryos.youtuberviewer.ui;
 import android.content.Context;
 
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
-import com.eryos.youtuberviewer.player.NativePlayerActivity;
+import com.eryos.youtuberviewer.player.WatchActivity;
 
 import java.util.List;
 
@@ -21,7 +21,7 @@ public final class VideoNavigator {
      * @param title Título conocido (para mostrarlo mientras carga) o null
      */
     public static void openVideo(Context context, String videoId, String title) {
-        context.startActivity(NativePlayerActivity.createIntent(context, videoId));
+        context.startActivity(WatchActivity.createIntent(context, videoId, title));
     }
 
     /**

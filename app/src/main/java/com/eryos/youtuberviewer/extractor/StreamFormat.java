@@ -57,6 +57,13 @@ public class StreamFormat {
     }
 
     /**
+     * @return true si el formato es una lista HLS (directos y formatos Premium)
+     */
+    public boolean isHls() {
+        return protocol != null && protocol.startsWith("m3u8") && url != null;
+    }
+
+    /**
      * @return Familia del códec de vídeo
      */
     public VideoCodecFamily getVideoCodecFamily() {

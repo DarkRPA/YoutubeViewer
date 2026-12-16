@@ -38,4 +38,18 @@
     <string name="feed_retry">Reintentar</string>
     <string name="feed_live">EN DIRECTO</string>
     <string name="search_hint">Buscar en YouTube</string>
+    <string name="player_back">Volver</string>
+    <string name="comments_title">Comentarios</string>
+    <string name="comments_close">Cerrar comentarios</string>
+    <string name="comments_disabled">Los comentarios están desactivados en este vídeo.</string>
+    <string name="comments_error">No se han podido cargar los comentarios.</string>
+    <string name="comments_replies">%1$s respuestas</string>
+    <string name="comments_creator_badge">Creador</string>
+    <string name="action_download_short">Descargar</string>
+    <string name="action_share">Compartir</string>
+    <string name="watch_related">A continuación</string>
+    <string name="vote_placeholder">—</string>
+    <string name="seek_back">« %1$d s</string>
+    <string name="seek_forward">%1$d s »</string>
+    <string name="share_chooser_title">Compartir vídeo</string>
 </resources>
