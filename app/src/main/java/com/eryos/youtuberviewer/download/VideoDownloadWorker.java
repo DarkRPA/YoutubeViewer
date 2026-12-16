@@ -66,6 +66,7 @@ public class VideoDownloadWorker extends Worker {
     public Result doWork() {
         if (videoId == null) return Result.failure();
         setForegroundAsync(createForegroundInfo(-1));
+        setProgressAsync(buildProgressData(0));
 
         File workingDirectory = new File(getApplicationContext().getCacheDir(), "downloads/" + videoId);
         try {
@@ -145,8 +146,16 @@ public class VideoDownloadWorker extends Worker {
         int roundedPercent = Math.round(progressPercent);
         if (roundedPercent == lastReportedPercent) return;
         lastReportedPercent = roundedPercent;
-        setProgressAsync(new Data.Builder().putInt(KEY_PROGRESS, roundedPercent).build());
+        setProgressAsync(buildProgressData(roundedPercent));
         setForegroundAsync(createForegroundInfo(roundedPercent));
+    }
+
+    private Data buildProgressData(int percent) {
+        return new Data.Builder()
+                .putInt(KEY_PROGRESS, percent)
+                .putString(KEY_TITLE, title)
+                .putString(KEY_VIDEO_ID, videoId)
+                .build();
     }
 
     /**

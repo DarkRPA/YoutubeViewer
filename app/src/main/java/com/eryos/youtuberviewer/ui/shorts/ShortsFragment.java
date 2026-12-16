@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment;
 
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.ui.ReloadableContent;
+import com.eryos.youtuberviewer.ui.game.LoadingGameOverlay;
 
 /**
  * Pestaña Shorts: secuencia vertical infinita recomendada por YouTube.
@@ -21,7 +22,7 @@ import com.eryos.youtuberviewer.ui.ReloadableContent;
 public class ShortsFragment extends Fragment implements ReloadableContent {
 
     private ShortsPagerController pagerController;
-    private View initialLoading;
+    private LoadingGameOverlay initialLoading;
     private TextView messageView;
 
     @Nullable
@@ -30,6 +31,7 @@ public class ShortsFragment extends Fragment implements ReloadableContent {
         View root = inflater.inflate(R.layout.view_shorts_pager, container, false);
         initialLoading = root.findViewById(R.id.shorts_initial_loading);
         messageView = root.findViewById(R.id.shorts_message);
+        initialLoading.showLoading(getString(R.string.shorts_loading));
         pagerController = new ShortsPagerController(requireContext(), root.findViewById(R.id.shorts_pager), new LoadResultHost());
         pagerController.loadInitialFeed();
         return root;
@@ -78,16 +80,28 @@ public class ShortsFragment extends Fragment implements ReloadableContent {
     private class LoadResultHost implements ShortsPagerController.Host {
         @Override
         public void onInitialLoadFinished(boolean success, String errorMessage) {
-            initialLoading.animate().alpha(0f).setDuration(250).start();
-            initialLoading.setClickable(false);
-            if (success) {
-                if (isHidden()) pagerController.pause();
-                return;
-            }
+            if (success) return;
+            initialLoading.hide();
             messageView.setVisibility(View.VISIBLE);
             messageView.setText(errorMessage == null
                     ? getString(R.string.shorts_empty)
                     : getString(R.string.shorts_error, errorMessage));
+        }
+
+        /**
+         * El primer Short ya tiene imagen: se pausa hasta que el jugador cierre el minijuego (si estaba jugando).
+         */
+        @Override
+        public void onFirstVideoReady() {
+            pagerController.pause();
+            initialLoading.markReady(new ResumeShorts());
+        }
+    }
+
+    private class ResumeShorts implements Runnable {
+        @Override
+        public void run() {
+            if (pagerController != null && !isHidden() && isResumed()) pagerController.resume();
         }
     }
 }

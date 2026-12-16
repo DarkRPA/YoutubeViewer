@@ -107,5 +107,10 @@ public class ShortsActivity extends AppCompatActivity {
         public void onInitialLoadFinished(boolean success, String errorMessage) {
             // La lista inicial viene de la estantería: no hay carga que esperar
         }
+
+        @Override
+        public void onFirstVideoReady() {
+            // Cada página muestra su propio indicador de carga
+        }
     }
 }

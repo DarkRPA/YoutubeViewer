@@ -213,3 +213,18 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   resto de la estantería + secuencia; lista pasada en JSON).
 - Arreglo: la resolución de un formato es su lado corto (`StreamFormat.getResolution`), si no los Shorts
   1080x1920 se descartaban con máximo 1080. Test añadido.
+
+### v2-6 — Minijuego y Descargas (HECHO)
+- Minijuego **"Caza-anuncios"**: `ui/game/AdSmashGame` (lógica pura, testeada: anuncios que caen, dorados ×5,
+  combos hasta ×5 en ventanas de 900 ms, 3 vidas, velocidad/frecuencia crecientes, partículas) +
+  `AdSmashGameView` (Canvas, degradados morado/rosa, HUD, récord en SharedPreferences `minigame`).
+- `LoadingGameOverlay`: pantalla de carga con el juego. `markReady(acción)`: si no se está jugando se cierra y
+  continúa; si hay partida en curso muestra "¡Listo! [Ver]" sin interrumpir. Integrado en `WatchActivity`
+  (el player se prepara con playWhenReady=false hasta cerrar el overlay) y en la carga inicial de la pestaña
+  Shorts (se cierra al primer fotograma del primer Short, o si su extracción falla).
+- Pestaña Descargas (`ui/downloads`): sección "En curso" desde WorkManager (tag `download-all`; el worker publica
+  título/id/progreso en `setProgressAsync`) con progreso, cancelar y "Jugar" (`GameDialog` a pantalla completa);
+  sección "Descargados" (`DownloadsStore`: MediaStore `Download/YoutuberViewer` en Android 10+, carpeta externa
+  de la app en 8-9) con miniatura de fotograma (Glide), duración, tamaño y antigüedad; toque → `OfflinePlayerActivity`
+  (barra morada + doble toque), pulsación larga → borrar. Pull-to-refresh.
+- Tests: `AdSmashGameTest` (5), `DownloadsStoreTest` (3).

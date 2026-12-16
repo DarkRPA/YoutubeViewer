@@ -10,19 +10,10 @@
         android:layout_height="match_parent"
         android:orientation="vertical" />
 
-    <FrameLayout
+    <com.eryos.youtuberviewer.ui.game.LoadingGameOverlay
         android:id="@+id/shorts_initial_loading"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/surface_dark">
-
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:id="@+id/shorts_initial_progress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:indeterminate="true" />
-    </FrameLayout>
+        android:layout_height="match_parent" />
 
     <TextView
         android:id="@+id/shorts_message"

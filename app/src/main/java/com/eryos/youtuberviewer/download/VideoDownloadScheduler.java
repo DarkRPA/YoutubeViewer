@@ -15,6 +15,8 @@ import androidx.work.WorkManager;
 public final class VideoDownloadScheduler {
 
     private static final String UNIQUE_WORK_PREFIX = "download-";
+    /** Etiqueta común a todas las descargas (la usa la pestaña Descargas para listarlas). */
+    public static final String ALL_DOWNLOADS_TAG = UNIQUE_WORK_PREFIX + "all";
 
     private VideoDownloadScheduler() {
     }
@@ -36,7 +38,7 @@ public final class VideoDownloadScheduler {
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(VideoDownloadWorker.class)
                 .setInputData(inputData)
                 .setConstraints(constraints)
-                .addTag(UNIQUE_WORK_PREFIX + "all")
+                .addTag(ALL_DOWNLOADS_TAG)
                 .build();
         WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK_PREFIX + videoId, ExistingWorkPolicy.KEEP, request);
     }

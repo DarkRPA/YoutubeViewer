@@ -101,33 +101,10 @@
             android:textSize="11sp"
             android:visibility="gone" />
 
-        <FrameLayout
+        <com.eryos.youtuberviewer.ui.game.LoadingGameOverlay
             android:id="@+id/player_loading_overlay"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@color/surface_dark">
-
-            <LinearLayout
-                android:id="@+id/player_loading_message"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-
-                <com.google.android.material.progressindicator.CircularProgressIndicator
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:indeterminate="true" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/player_extracting"
-                    android:textColor="@color/on_surface_variant_dark" />
-            </LinearLayout>
-        </FrameLayout>
+            android:layout_height="match_parent" />
 
         <LinearLayout
             android:id="@+id/player_error_panel"

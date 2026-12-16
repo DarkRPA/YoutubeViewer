@@ -49,6 +49,7 @@ import com.eryos.youtuberviewer.ui.BackgroundTask;
 import com.eryos.youtuberviewer.ui.VideoNavigator;
 import com.eryos.youtuberviewer.ui.feed.FeedAdapter;
 import com.eryos.youtuberviewer.ui.feed.VideoClickListener;
+import com.eryos.youtuberviewer.ui.game.LoadingGameOverlay;
 import com.eryos.youtuberviewer.ui.watch.CommentsPanelController;
 import com.eryos.youtuberviewer.ui.watch.DoubleTapSeekHandler;
 import com.eryos.youtuberviewer.ui.watch.WatchHeaderAdapter;
@@ -81,7 +82,7 @@ public class WatchActivity extends AppCompatActivity {
     private View topBar;
     private TextView playerTitle;
     private TextView debugOverlay;
-    private View loadingOverlay;
+    private LoadingGameOverlay loadingOverlay;
     private View errorPanel;
     private TextView errorMessage;
     private RecyclerView detailsList;
@@ -216,7 +217,7 @@ public class WatchActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- Reproducción
 
     private void startStreamExtraction() {
-        loadingOverlay.setVisibility(View.VISIBLE);
+        loadingOverlay.showLoading(getString(R.string.player_extracting));
         errorPanel.setVisibility(View.GONE);
         runningTasks.add(new StreamExtractionTask().start());
     }
@@ -237,16 +238,20 @@ public class WatchActivity extends AppCompatActivity {
         player.setMediaSource(StreamMediaSourceFactory.create(selectedStreams));
         player.prepare();
         if (resumePositionMillis > 0) player.seekTo(resumePositionMillis);
-        player.setPlayWhenReady(true);
-        hideLoadingOverlay();
+        // Se prepara ya (buffering) pero no se reproduce hasta cerrar el minijuego
+        player.setPlayWhenReady(false);
+        loadingOverlay.markReady(new StartPlayback());
     }
 
-    private void hideLoadingOverlay() {
-        loadingOverlay.animate().alpha(0f).setDuration(250).withEndAction(new HideViewAction(loadingOverlay)).start();
+    private class StartPlayback implements Runnable {
+        @Override
+        public void run() {
+            if (player != null) player.play();
+        }
     }
 
     private void showPlaybackError(String message) {
-        loadingOverlay.setVisibility(View.GONE);
+        loadingOverlay.hide();
         errorPanel.setVisibility(View.VISIBLE);
         errorMessage.setText(message);
     }

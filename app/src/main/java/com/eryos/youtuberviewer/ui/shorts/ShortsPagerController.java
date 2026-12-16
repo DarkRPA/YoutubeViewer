@@ -65,6 +65,9 @@ public class ShortsPagerController {
     public interface Host {
         /** Se ha terminado de cargar la primera página (o ha fallado). */
         void onInitialLoadFinished(boolean success, String errorMessage);
+
+        /** El primer Short ya muestra imagen (se llama una sola vez). */
+        void onFirstVideoReady();
     }
 
     private final Context context;
@@ -86,6 +89,7 @@ public class ShortsPagerController {
     private String continuationToken;
     private boolean loadingMore;
     private boolean active = true;
+    private boolean firstVideoReadyNotified;
 
     public ShortsPagerController(Context context, ViewPager2 pager, Host host) {
         this.context = context;
@@ -218,6 +222,12 @@ public class ShortsPagerController {
         runningTasks.add(new MoreShortsTask(continuationToken).start());
     }
 
+    private void notifyFirstVideoReadyOnce() {
+        if (firstVideoReadyNotified) return;
+        firstVideoReadyNotified = true;
+        host.onFirstVideoReady();
+    }
+
     private void refreshPage(int position) {
         ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(position);
         if (holder != null) holder.updateTexts(items.get(position));
@@ -342,6 +352,8 @@ public class ShortsPagerController {
             state.extracting = false;
             state.errorMessage = error.getMessage();
             refreshPage(position);
+            // Si falla el primero, se cierra la pantalla de carga para que se vea el error y se pueda deslizar
+            if (position == currentPosition) notifyFirstVideoReadyOnce();
         }
     }
 
@@ -413,6 +425,7 @@ public class ShortsPagerController {
         public void onRenderedFirstFrame() {
             ShortsPageAdapter.ShortPageViewHolder holder = adapter.getBoundHolder(currentPosition);
             if (holder != null) holder.showVideoReady();
+            notifyFirstVideoReadyOnce();
         }
     }
 
