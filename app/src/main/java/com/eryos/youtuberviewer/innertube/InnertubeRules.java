@@ -35,6 +35,9 @@ public class InnertubeRules {
     /** Renderers de Shorts. */
     public List<String> shortsKeys = Arrays.asList("shortsLockupViewModel", "reelItemRenderer");
 
+    /** Cliente para pedir los streams de los Shorts directamente, sin yt-dlp. */
+    public FastPlayerClientConfig fastPlayerClient = new FastPlayerClientConfig();
+
     /** Renderers de anuncios y promociones: se descartan junto con todo su contenido. */
     public List<String> adKeys = Arrays.asList(
             "adSlotRenderer", "adSlotAndLayoutViewModel", "promotedSparklesWebRenderer", "promotedVideoRenderer",

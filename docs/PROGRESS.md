@@ -284,3 +284,15 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   `game_sounds_enabled`.
 - Efectos: temblor de pantalla y destello rojo al perder vida, VIRUS con borde parpadeante, GLITCH con vibración.
 - Tests: `AdSmashGameTest` (9, incluye la tabla de récords). Total 44 (43 + smoke test opcional).
+
+### v2-10 — Shorts sin la espera de yt-dlp (HECHO)
+- Investigación (16/12/2026, desde el sandbox): `youtubei/v1/player` con cliente **IOS** devuelve 23 formatos con
+  URL directa (sin `signatureCipher`) y googlevideo sirve los datos (206, ~0,7 s el primer MB). ANDROID_VR y
+  TVHTML5 pedían "confirma que no eres un bot" (posible efecto de la IP del sandbox); WEB devuelve UNPLAYABLE.
+- `InnertubeClient.playerWithClient` + `PlayerResponseConverter` (respuesta player → `StreamInfo/StreamFormat`
+  de yt-dlp: códecs desde mimeType, bitrates, pista original, DRC, HDR; User-Agent del cliente en las cabeceras).
+  `YoutubeRepository.resolveStreamFast`.
+- `ShortsPagerController`: vía rápida primero; si falla (p. ej. contenido con restricción) → yt-dlp.
+- Cliente configurable remotamente: `fastPlayerClient` en `innertube-rules.json` (incluye `enabled` para
+  desactivarlo) → `FastPlayerClientConfig`. Manifest de reglas v5.
+- Tests: `PlayerResponseConverterTest` (fixture real anonimizada `player_ios.json`), smoke test con la vía rápida.

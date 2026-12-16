@@ -66,6 +66,12 @@ public class InnertubeLiveSmokeTest {
         assertTrue(shorts.items.size() > 3);
         FeedPage moreShorts = new ShortsSequenceParser().parse(client.reelWatchSequence(shorts.continuationToken));
         assertTrue(moreShorts.items.size() > 3);
+
+        // Vía rápida de los Shorts: streams directos con el cliente iOS
+        FastPlayerClientConfig fastClient = new FastPlayerClientConfig();
+        com.eryos.youtuberviewer.extractor.StreamInfo fastStream = new PlayerResponseConverter().convert(
+                shorts.items.get(0).videoId, client.playerWithClient(shorts.items.get(0).videoId, fastClient), fastClient.userAgent);
+        assertTrue(fastStream.getFormatsOrEmpty().size() > 3);
     }
 
     private OkHttpClient buildHttpClient() {

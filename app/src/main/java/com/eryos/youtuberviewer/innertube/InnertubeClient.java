@@ -117,6 +117,51 @@ public class InnertubeClient {
         return post("next", continuationBody(continuationToken));
     }
 
+    /**
+     * Pide el reproductor de un vídeo con un cliente alternativo (por defecto el de iOS), que devuelve
+     * URLs de stream directas. No se envían las cookies de la web: ese cliente no las acepta.
+     * @param videoId Vídeo
+     * @param clientConfig Cliente con el que identificarse
+     * @return Respuesta del endpoint player
+     */
+    public JsonObject playerWithClient(String videoId, FastPlayerClientConfig clientConfig) throws IOException {
+        JsonObject client = new JsonObject();
+        client.addProperty("clientName", clientConfig.clientName);
+        client.addProperty("clientVersion", clientConfig.clientVersion);
+        client.addProperty("deviceMake", clientConfig.deviceMake);
+        client.addProperty("deviceModel", clientConfig.deviceModel);
+        client.addProperty("osName", clientConfig.osName);
+        client.addProperty("osVersion", clientConfig.osVersion);
+        client.addProperty("hl", Locale.getDefault().getLanguage());
+        String country = Locale.getDefault().getCountry();
+        if (!country.isEmpty()) client.addProperty("gl", country);
+        JsonObject context = new JsonObject();
+        context.add("client", client);
+
+        JsonObject body = new JsonObject();
+        body.add("context", context);
+        body.addProperty("videoId", videoId);
+        body.addProperty("contentCheckOk", true);
+        body.addProperty("racyCheckOk", true);
+
+        Request request = new Request.Builder()
+                .url(API_BASE_URL + "player?prettyPrint=false")
+                .post(RequestBody.create(body.toString(), JSON_MEDIA_TYPE))
+                .header("User-Agent", clientConfig.userAgent)
+                .build();
+        try (Response response = httpClient.newCall(request).execute()) {
+            ResponseBody responseBody = response.body();
+            if (!response.isSuccessful() || responseBody == null) {
+                throw new IOException("Innertube player respondió HTTP " + response.code());
+            }
+            JsonElement parsed = JsonParser.parseString(responseBody.string());
+            if (!parsed.isJsonObject()) throw new IOException("Respuesta de Innertube no válida");
+            return parsed.getAsJsonObject();
+        } catch (JsonParseException invalidJson) {
+            throw new IOException("Respuesta de Innertube no válida", invalidJson);
+        }
+    }
+
     /** Secuencia de Shorts recomendada a partir de unos {@code sequenceParams}. */
     public JsonObject reelWatchSequence(String sequenceParams) throws IOException {
         JsonObject body = new JsonObject();

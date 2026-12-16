@@ -37,6 +37,7 @@ import com.eryos.youtuberviewer.ui.BackgroundTask;
 import com.eryos.youtuberviewer.ui.watch.CommentsPanelController;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -82,7 +83,7 @@ public class ShortsPagerController {
     private final AppPreferences preferences;
     private final Set<String> knownVideoIds = new HashSet<>();
     private final List<BackgroundTask<?>> runningTasks = new ArrayList<>();
-    /** yt-dlp arranca un proceso Python por extracción: se hacen de una en una para no saturar la memoria. */
+    /** Las extracciones se hacen de una en una: si hay que recurrir a yt-dlp, cada una arranca un proceso Python. */
     private final ExecutorService extractionExecutor = Executors.newSingleThreadExecutor();
 
     private int currentPosition = -1;
@@ -332,9 +333,19 @@ public class ShortsPagerController {
             this.position = position;
         }
 
+        /**
+         * Primero la vía rápida (Innertube directo, ~300 ms); si YouTube no la permite para este Short,
+         * se recurre a yt-dlp.
+         */
         @Override
         protected StreamInfo runInBackground() throws Exception {
-            return streamExtractor.extract(items.get(position).item.videoId);
+            String videoId = items.get(position).item.videoId;
+            try {
+                return repository.resolveStreamFast(videoId);
+            } catch (IOException fastPathError) {
+                Log.i(TAG, "Vía rápida no disponible para " + videoId + ", se usa yt-dlp: " + fastPathError.getMessage());
+                return streamExtractor.extract(videoId);
+            }
         }
 
         @Override

@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.eryos.youtuberviewer.rules.RuleSet;
 import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
+import com.eryos.youtuberviewer.extractor.StreamInfo;
 import com.eryos.youtuberviewer.innertube.model.CommentsPage;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
@@ -109,6 +110,20 @@ public class YoutubeRepository {
         FeedPage page = loadMoreShorts(seed.shortsSequenceParams);
         page.items.add(0, seed);
         return page;
+    }
+
+    /**
+     * Obtiene los streams de un vídeo directamente de Innertube (unos 300 ms frente a los 2-5 s de yt-dlp).
+     * Pensado para los Shorts; si falla, el llamador debe recurrir a yt-dlp.
+     * @param videoId Vídeo
+     * @return Información con formatos directos
+     * @throws IOException Si la vía rápida está desactivada o el vídeo no se puede obtener por ella
+     */
+    public StreamInfo resolveStreamFast(String videoId) throws IOException {
+        FastPlayerClientConfig clientConfig = getRules().fastPlayerClient;
+        if (clientConfig == null || !clientConfig.enabled) throw new IOException("Vía rápida desactivada en las reglas");
+        JsonObject response = client.playerWithClient(videoId, clientConfig);
+        return new PlayerResponseConverter().convert(videoId, response, clientConfig.userAgent);
     }
 
     /** Siguientes Shorts de la secuencia. */
