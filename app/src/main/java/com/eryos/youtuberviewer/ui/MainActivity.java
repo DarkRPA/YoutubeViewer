@@ -167,9 +167,16 @@ public class MainActivity extends AppCompatActivity {
         if (videoId != null) VideoNavigator.openVideo(this, videoId, null);
     }
 
+    /**
+     * Abre la pantalla de inicio de sesión; al volver con éxito se recargan todas las pestañas.
+     */
+    public void startLogin() {
+        loginLauncher.launch(new Intent(this, LoginActivity.class));
+    }
+
     private void onAccountClicked() {
         if (!YoutubeSession.isLoggedIn()) {
-            loginLauncher.launch(new Intent(this, LoginActivity.class));
+            startLogin();
             return;
         }
         new MaterialAlertDialogBuilder(this)

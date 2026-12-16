@@ -2,10 +2,13 @@ package com.eryos.youtuberviewer.ui;
 
 import android.content.Context;
 
+import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.player.NativePlayerActivity;
 
+import java.util.List;
+
 /**
- * Punto único para abrir un vídeo desde cualquier pantalla.
+ * Punto único para abrir vídeos y Shorts desde cualquier pantalla.
  */
 public final class VideoNavigator {
 
@@ -19,5 +22,15 @@ public final class VideoNavigator {
      */
     public static void openVideo(Context context, String videoId, String title) {
         context.startActivity(NativePlayerActivity.createIntent(context, videoId));
+    }
+
+    /**
+     * Abre el reproductor vertical de Shorts empezando por el indicado.
+     * @param context Contexto de origen
+     * @param selectedShort Short pulsado
+     * @param shelf Shorts de la estantería, para seguir deslizando
+     */
+    public static void openShorts(Context context, VideoItem selectedShort, List<VideoItem> shelf) {
+        openVideo(context, selectedShort.videoId, selectedShort.title);
     }
 }

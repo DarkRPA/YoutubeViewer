@@ -20,7 +20,8 @@ public class DownloadsFragment extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        TextView placeholder = (TextView) inflater.inflate(R.layout.fragment_placeholder, container, false);
+        TextView placeholder = new TextView(requireContext());
+        placeholder.setGravity(android.view.Gravity.CENTER);
         placeholder.setText(R.string.nav_downloads);
         return placeholder;
     }

@@ -28,4 +28,14 @@
     <string name="account_logout_question">¿Quieres cerrar la sesión de YouTube en esta app?</string>
     <string name="account_logout">Cerrar sesión</string>
     <string name="player_no_external_app">No hay ninguna app para abrir el enlace</string>
+    <string name="feed_login_title">Tus recomendaciones te esperan</string>
+    <string name="feed_login_body">Inicia sesión con tu cuenta de YouTube para ver tu inicio personalizado y tus suscripciones.</string>
+    <string name="feed_login_action">Iniciar sesión</string>
+    <string name="feed_empty_title">No hay nada por aquí</string>
+    <string name="feed_empty_home_body">YouTube no ha devuelto recomendaciones. Si tienes el historial desactivado, activarlo o buscar algo ayuda a generarlas.</string>
+    <string name="feed_empty_search_body">No se han encontrado vídeos para tu búsqueda.</string>
+    <string name="feed_error_title">No se ha podido cargar</string>
+    <string name="feed_retry">Reintentar</string>
+    <string name="feed_live">EN DIRECTO</string>
+    <string name="search_hint">Buscar en YouTube</string>
 </resources>

@@ -164,3 +164,18 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   Total 30 tests. Variables para el proxy del sandbox: `TEST_PROXY_HOST/PORT/USER/PASSWORD`.
 - Sin verificar: endpoints con sesión (inicio personalizado, suscripciones) y la API de RYD real (el proxy del
   sandbox no resuelve returnyoutubedislikeapi.com).
+
+### v2-3 — Feeds (HECHO)
+- `ui/BackgroundTask<T>`: tarea en segundo plano (pool de 4 hilos) con entrega en el hilo principal y cancelación;
+  se usa con subclases con nombre (regla sin lambdas).
+- `ui/feed/FeedFragment` (Inicio, Suscripciones, Búsqueda): `SwipeRefreshLayout` morado (pull-to-refresh),
+  scroll infinito (umbral 6 filas), cuadrícula 1/2/3 columnas según ancho, esqueleto con pulso
+  (`SkeletonPulse`), animación de entrada de filas, estados de vacío/error/login con acción.
+- `FeedAdapter`: tarjeta tipo YouTube (`item_video_card`: miniatura 16:9 redondeada con duración/EN DIRECTO,
+  avatar circular, título 2 líneas, "canal · vistas · fecha"), estantería de Shorts (`FeedRow.groupIntoRows`
+  agrupa los Shorts de cada página donde aparece el primero; tarjetas 9:16 con degradado) y pie de carga.
+  Imágenes con Glide (crossfade, avatar circleCrop).
+- `ui/search/SearchActivity`: campo de búsqueda redondeado en la toolbar → `FeedFragment(SEARCH)`.
+- `MainActivity.startLogin()` público (lo usa el estado "Inicia sesión" del feed).
+- `VideoNavigator.openShorts` aún abre el reproductor normal (se cambia en v2-5).
+- Tests: `FeedRowTest` (2). Total 32.
