@@ -10,6 +10,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -29,7 +30,9 @@ import com.eryos.youtuberviewer.innertube.YoutubeRepository;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.innertube.model.WatchPage;
+import com.eryos.youtuberviewer.innertube.FastPathHealth;
 import com.eryos.youtuberviewer.player.NetworkQuality;
+import com.eryos.youtuberviewer.player.PlaybackErrors;
 import com.eryos.youtuberviewer.player.PlaybackSession;
 import com.eryos.youtuberviewer.player.PlayerFactory;
 import com.eryos.youtuberviewer.player.StreamMediaSourceFactory;
@@ -106,6 +109,7 @@ public class ShortsPagerController {
         this.player = PlayerFactory.create(context, NetworkQuality.isSlowConnectionActive(context));
         player.setRepeatMode(Player.REPEAT_MODE_ONE);
         player.addListener(new FirstFrameListener());
+        player.addListener(new ShortPlaybackErrorListener());
 
         this.playerView = (PlayerView) LayoutInflater.from(context).inflate(R.layout.view_shorts_player, null, false);
         playerView.setPlayer(player);
@@ -215,11 +219,37 @@ public class ShortsPagerController {
     }
 
     private void extract(int position) {
+        extract(position, false);
+    }
+
+    /**
+     * @param forceYtDlp true para no intentar la vía rápida (tras un fallo de descarga de sus streams)
+     */
+    private void extract(int position, boolean forceYtDlp) {
         if (position < 0 || position >= items.size()) return;
         ShortItemState state = items.get(position);
         if (state.streamInfo != null || state.extracting) return;
         state.extracting = true;
-        runningTasks.add(new ExtractionTask(position).startOn(extractionExecutor));
+        runningTasks.add(new ExtractionTask(position, forceYtDlp).startOn(extractionExecutor));
+    }
+
+    /**
+     * Si el Short actual venía de la vía rápida y su descarga falla, se vuelve a obtener con yt-dlp.
+     */
+    private void handleShortPlaybackError(PlaybackException error) {
+        if (currentPosition < 0 || currentPosition >= items.size()) return;
+        ShortItemState state = items.get(currentPosition);
+        boolean fromFastPath = state.streamInfo != null && state.streamInfo.resolvedByFastPath;
+        Log.w(TAG, "Error reproduciendo Short " + state.item.videoId + " (" + (fromFastPath ? "vía rápida" : "yt-dlp")
+                + "): " + PlaybackErrors.describe(error), error);
+        if (PlaybackErrors.isHttpError(error) && fromFastPath) {
+            FastPathHealth.recordStreamFailure();
+            state.streamInfo = null;
+            extract(currentPosition, true);
+            return;
+        }
+        state.errorMessage = context.getString(R.string.player_playback_error, PlaybackErrors.describe(error));
+        refreshPage(currentPosition);
     }
 
     private void loadMore() {
@@ -333,9 +363,11 @@ public class ShortsPagerController {
 
     private class ExtractionTask extends BackgroundTask<StreamInfo> {
         private final int position;
+        private final boolean forceYtDlp;
 
-        ExtractionTask(int position) {
+        ExtractionTask(int position, boolean forceYtDlp) {
             this.position = position;
+            this.forceYtDlp = forceYtDlp;
         }
 
         /**
@@ -345,6 +377,7 @@ public class ShortsPagerController {
         @Override
         protected StreamInfo runInBackground() throws Exception {
             String videoId = items.get(position).item.videoId;
+            if (forceYtDlp) return streamExtractor.extract(videoId);
             try {
                 return repository.resolveStreamFast(videoId);
             } catch (IOException fastPathError) {
@@ -433,6 +466,13 @@ public class ShortsPagerController {
         @Override
         public void onPageSelected(int position) {
             if (position != currentPosition) onPageShown(position);
+        }
+    }
+
+    private class ShortPlaybackErrorListener implements Player.Listener {
+        @Override
+        public void onPlayerError(@NonNull PlaybackException error) {
+            handleShortPlaybackError(error);
         }
     }
 

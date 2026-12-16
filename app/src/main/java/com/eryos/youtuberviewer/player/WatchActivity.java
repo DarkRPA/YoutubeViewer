@@ -34,6 +34,7 @@ import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
 import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
+import com.eryos.youtuberviewer.innertube.FastPathHealth;
 import com.eryos.youtuberviewer.innertube.YoutubeRepository;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
@@ -102,6 +103,8 @@ public class WatchActivity extends AppCompatActivity {
     private boolean loadingMoreRelated;
     private boolean alreadyRetriedAfterExpiredUrl;
     private boolean playbackFailed;
+    /** true si ya se ha cambiado de la vía rápida a yt-dlp para este vídeo por un fallo de descarga. */
+    private boolean fellBackToYtDlp;
     private long resumePositionMillis;
     private final List<BackgroundTask<?>> runningTasks = new ArrayList<>();
 
@@ -176,6 +179,7 @@ public class WatchActivity extends AppCompatActivity {
         loadingMoreRelated = false;
         alreadyRetriedAfterExpiredUrl = false;
         playbackFailed = false;
+        fellBackToYtDlp = false;
         errorPanel.setVisibility(View.GONE);
         debugOverlay.setText(null);
         layoutController.setCommentsOpen(false);
@@ -298,10 +302,17 @@ public class WatchActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- Reproducción
 
     private void startStreamExtraction() {
-        loadingOverlay.showLoading(getString(preferences.isFastPlaybackEnabled()
-                ? R.string.player_loading_fast : R.string.player_extracting));
+        startStreamExtraction(false);
+    }
+
+    /**
+     * @param forceYtDlp true para no intentar la vía rápida (tras un fallo de descarga de sus streams)
+     */
+    private void startStreamExtraction(boolean forceYtDlp) {
+        boolean useFastPath = preferences.isFastPlaybackEnabled() && !forceYtDlp;
+        loadingOverlay.showLoading(getString(useFastPath ? R.string.player_loading_fast : R.string.player_extracting));
         errorPanel.setVisibility(View.GONE);
-        runningTasks.add(new StreamExtractionTask().start());
+        runningTasks.add(new StreamExtractionTask(useFastPath).start());
     }
 
     private void playStreams(StreamInfo streamInfo) {
@@ -383,7 +394,19 @@ public class WatchActivity extends AppCompatActivity {
      * Las URLs de googlevideo caducan: ante un error HTTP se vuelve a extraer una vez sin caché.
      */
     private void handlePlaybackError(PlaybackException error) {
-        boolean isHttpError = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS;
+        boolean isHttpError = PlaybackErrors.isHttpError(error);
+        boolean streamFromFastPath = currentStreamInfo != null && currentStreamInfo.resolvedByFastPath;
+        Log.w(TAG, "Error de reproducción en " + videoId + " (" + (streamFromFastPath ? "vía rápida" : "yt-dlp") + "): "
+                + PlaybackErrors.describe(error), error);
+
+        // Si la descarga de un stream de la vía rápida falla, se pasa a yt-dlp sin que el usuario lo note
+        if (isHttpError && streamFromFastPath && !fellBackToYtDlp) {
+            fellBackToYtDlp = true;
+            FastPathHealth.recordStreamFailure();
+            resumePositionMillis = player.getCurrentPosition();
+            startStreamExtraction(true);
+            return;
+        }
         if (isHttpError && !alreadyRetriedAfterExpiredUrl) {
             alreadyRetriedAfterExpiredUrl = true;
             resumePositionMillis = player.getCurrentPosition();
@@ -391,7 +414,7 @@ public class WatchActivity extends AppCompatActivity {
             startStreamExtraction();
             return;
         }
-        showPlaybackError(getString(R.string.player_playback_error, error.getErrorCodeName()));
+        showPlaybackError(getString(R.string.player_playback_error, PlaybackErrors.describe(error)));
     }
 
     // ---------------------------------------------------------------- Detalles, relacionados y votos
@@ -474,9 +497,15 @@ public class WatchActivity extends AppCompatActivity {
      * vídeo por esa vía (restricción de edad, miembros...), se recurre a yt-dlp automáticamente.
      */
     private class StreamExtractionTask extends BackgroundTask<StreamInfo> {
+        private final boolean useFastPath;
+
+        StreamExtractionTask(boolean useFastPath) {
+            this.useFastPath = useFastPath;
+        }
+
         @Override
         protected StreamInfo runInBackground() throws Exception {
-            if (preferences.isFastPlaybackEnabled()) {
+            if (useFastPath) {
                 try {
                     return repository.resolveStreamFast(videoId);
                 } catch (IOException fastPathError) {

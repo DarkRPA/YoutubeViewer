@@ -122,6 +122,7 @@ public class YoutubeRepository {
     public StreamInfo resolveStreamFast(String videoId) throws IOException {
         FastPlayerClientConfig clientConfig = getRules().fastPlayerClient;
         if (clientConfig == null || !clientConfig.enabled) throw new IOException("Vía rápida desactivada en las reglas");
+        if (FastPathHealth.isTemporarilyDisabled()) throw new IOException("Vía rápida desactivada por fallos de descarga en este dispositivo");
         JsonObject response = client.playerWithClient(videoId, clientConfig);
         return new PlayerResponseConverter().convert(videoId, response, clientConfig.userAgent);
     }

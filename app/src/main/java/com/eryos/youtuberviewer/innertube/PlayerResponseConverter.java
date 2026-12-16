@@ -35,6 +35,7 @@ public class PlayerResponseConverter {
 
         StreamInfo info = new StreamInfo();
         info.id = videoId;
+        info.resolvedByFastPath = true;
         info.title = JsonNavigator.string(playerResponse, "videoDetails", "title");
         info.uploader = JsonNavigator.string(playerResponse, "videoDetails", "author");
         String lengthSeconds = JsonNavigator.string(playerResponse, "videoDetails", "lengthSeconds");

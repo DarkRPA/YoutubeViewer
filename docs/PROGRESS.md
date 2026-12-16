@@ -342,3 +342,17 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 - Limitación: la vía rápida es anónima (no usa la sesión), por eso los vídeos de cuenta caen a yt-dlp.
 - `PlayerResponseConverter` añade la lista HLS maestra (`hlsManifestUrl`) como formato de respaldo → directos
   también por la vía rápida. Test añadido. Total 54 tests + smoke test opcional.
+
+### v2-15 — ERROR_CODE_IO_BAD_HTTP_STATUS con el método rápido (MITIGADO, causa raíz pendiente)
+- Síntoma (dispositivo del usuario): con `playback_method=fast` el reproductor falla con error HTTP.
+- No reproducible desde el sandbox: con las mismas URLs del cliente IOS, vídeo (itag 137) y audio (140) responden
+  200/206 con rango cerrado, abierto (`bytes=0-`, como ExoPlayer) y sin rango.
+- Hipótesis (sin confirmar): (1) YouTube exige un PO token (GVS) a la IP/dispositivo del usuario para las URLs https
+  del cliente IOS; (2) desajuste IPv4/IPv6 entre la petición a Innertube (OkHttp) y la descarga (ExoPlayer), ya que
+  la URL va ligada a la IP (`ip=`).
+- Mitigación: `StreamInfo.resolvedByFastPath`; si un stream de la vía rápida falla con error HTTP, `WatchActivity` y
+  `ShortsPagerController` vuelven a obtenerlo con yt-dlp desde la misma posición. `FastPathHealth`: tras 2 fallos se
+  desactiva la vía rápida hasta reiniciar la app. `PlaybackErrors.describe` añade el código HTTP al mensaje y al log
+  (etiquetas `WatchActivity` / `ShortsPager`).
+- Siguiente paso: pedir al usuario el log con el código HTTP; si es 403 en todos los vídeos, probar el manifiesto HLS
+  del cliente IOS (no requiere PO token según yt-dlp) o fijar la familia de IP de ambas peticiones.

@@ -15,6 +15,11 @@ public class StreamInfo {
     /** Duración en segundos. */
     public Double duration;
     public List<StreamFormat> formats = new ArrayList<>();
+    /**
+     * true si los streams vienen de la vía rápida (Innertube directo) y no de yt-dlp. Si su descarga falla,
+     * se recurre a yt-dlp.
+     */
+    public boolean resolvedByFastPath;
 
     /**
      * @return Lista de formatos, nunca null
