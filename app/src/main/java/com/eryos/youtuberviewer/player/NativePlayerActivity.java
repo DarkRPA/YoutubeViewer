@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
@@ -29,6 +30,12 @@ import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
 import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
 import com.eryos.youtuberviewer.settings.AppPreferences;
+import com.eryos.youtuberviewer.sponsorblock.SegmentSkipController;
+import com.eryos.youtuberviewer.sponsorblock.SponsorBlockClient;
+import com.eryos.youtuberviewer.sponsorblock.SponsorSegment;
+
+import java.io.IOException;
+import java.util.List;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,14 +49,17 @@ public class NativePlayerActivity extends AppCompatActivity {
 
     private static final String EXTRA_VIDEO_ID = "video_id";
     private static final String STATE_POSITION_MILLIS = "position_millis";
+    private static final String TAG = "NativePlayer";
 
     private final ExecutorService extractionExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService sponsorBlockExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
 
     private String videoId;
     private YtDlpStreamExtractor streamExtractor;
     private AppPreferences preferences;
     private ExoPlayer player;
+    private SegmentSkipController segmentSkipController;
     private PlayerView playerView;
     private View topBar;
     private View loadingPanel;
@@ -87,6 +97,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         bindViews();
         createPlayer();
         startExtraction();
+        startSponsorBlockFetchIfEnabled();
     }
 
     @Override
@@ -104,7 +115,9 @@ public class NativePlayerActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         extractionExecutor.shutdownNow();
+        sponsorBlockExecutor.shutdownNow();
         mainThreadHandler.removeCallbacksAndMessages(null);
+        segmentSkipController.stop();
         if (player != null) {
             player.release();
             player = null;
@@ -131,6 +144,29 @@ public class NativePlayerActivity extends AppCompatActivity {
         player = new ExoPlayer.Builder(this).build();
         player.addListener(new PlaybackErrorListener());
         playerView.setPlayer(player);
+        segmentSkipController = new SegmentSkipController(this, player);
+    }
+
+    /**
+     * Consulta SponsorBlock en paralelo a la extracción, si el usuario lo tiene activado.
+     */
+    private void startSponsorBlockFetchIfEnabled() {
+        if (!preferences.isSponsorBlockEnabled()) return;
+        sponsorBlockExecutor.execute(new SponsorBlockFetchTask());
+    }
+
+    /**
+     * Activa el salto automático y marca los segmentos en la barra de progreso.
+     * @param segments Segmentos saltables del vídeo
+     */
+    private void applySponsorSegments(List<SponsorSegment> segments) {
+        segmentSkipController.start(segments);
+        long[] markerPositions = new long[segments.size()];
+        boolean[] markerPlayed = new boolean[segments.size()];
+        for (int index = 0; index < segments.size(); index++) {
+            markerPositions[index] = segments.get(index).getStartMillis();
+        }
+        playerView.setExtraAdGroupMarkers(markerPositions, markerPlayed);
     }
 
     /**
@@ -253,6 +289,34 @@ public class NativePlayerActivity extends AppCompatActivity {
         public void run() {
             if (isDestroyed()) return;
             showError(message);
+        }
+    }
+
+    private class SponsorBlockFetchTask implements Runnable {
+        @Override
+        public void run() {
+            try {
+                List<SponsorSegment> segments = new SponsorBlockClient()
+                        .fetchSkippableSegments(videoId, preferences.getSponsorBlockCategories());
+                mainThreadHandler.post(new SponsorSegmentsLoaded(segments));
+            } catch (IOException sponsorBlockError) {
+                // SponsorBlock es opcional: si falla, el vídeo se reproduce igualmente
+                Log.w(TAG, "No se han podido obtener los segmentos de SponsorBlock", sponsorBlockError);
+            }
+        }
+    }
+
+    private class SponsorSegmentsLoaded implements Runnable {
+        private final List<SponsorSegment> segments;
+
+        SponsorSegmentsLoaded(List<SponsorSegment> segments) {
+            this.segments = segments;
+        }
+
+        @Override
+        public void run() {
+            if (isDestroyed()) return;
+            applySponsorSegments(segments);
         }
     }
 

@@ -30,7 +30,7 @@ desactivable en Ajustes.
 2. AdBlock — HECHO
 3. yt-dlp + runtime JS — HECHO
 4. Reproductor nativo — HECHO
-5. SponsorBlock — pendiente
+5. SponsorBlock — HECHO
 6. Descargas — pendiente
 7. Actualizaciones + Ajustes — pendiente
 
@@ -82,3 +82,11 @@ desactivable en Ajustes.
   sí evita re-extraer un vídeo ya visto.
 - Riesgo pendiente de verificar en dispositivo: peticiones de rango abiertas a googlevideo (yt-dlp usa chunks
   de 10 MB); si hay cortes, implementar un DataSource por chunks.
+
+### Fase 5 — SponsorBlock
+- `SponsorBlockClient`: API por prefijo de hash SHA-256 (4 caracteres, privacidad), solo `actionType=skip`,
+  404 = sin segmentos. `SegmentSkipController` comprueba la posición cada 400 ms y salta cada segmento una vez
+  (Toast). Los inicios se marcan en la barra con `setExtraAdGroupMarkers`.
+- Se consulta en paralelo a la extracción; si falla, se ignora. Ajustes: `sponsorblock_enabled`,
+  `sponsorblock_categories` (por defecto sponsor, selfpromo, interaction).
+- Tests: `SponsorBlockClientTest` (3, pasan). Total 16 tests.

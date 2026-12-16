@@ -10,4 +10,5 @@
     <string name="player_stream_info">Información del stream</string>
     <string name="player_no_playable_format">No hay ningún formato reproducible en este dispositivo.</string>
     <string name="player_playback_error">Error de reproducción: %1$s</string>
+    <string name="sponsorblock_skipped">SponsorBlock: saltado «%1$s»</string>
 </resources>
