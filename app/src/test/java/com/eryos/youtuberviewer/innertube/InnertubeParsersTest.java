@@ -66,6 +66,7 @@ public class InnertubeParsersTest {
         assertNotNull(page.channelAvatarUrl);
         assertNotNull(page.viewCountText);
         assertNotNull(page.subscriberCountText);
+        assertEquals("19\u00a0M", page.likeCountText);
         assertTrue(page.description.contains("Never Gonna Give You Up"));
         assertNotNull(page.commentsContinuationToken);
 
@@ -88,6 +89,28 @@ public class InnertubeParsersTest {
         assertEquals("My algebra teacher said that this was a link to the test answers", page.comments.get(0).text);
         assertEquals("76\u00a0K", page.comments.get(0).likeCountText);
         assertNotNull(page.comments.get(0).authorAvatarUrl);
+    }
+
+    @Test
+    public void commentsExposeRepliesTokenAndRepliesPageIsParsed() throws IOException {
+        CommentsPage comments = new CommentsParser().parse(loadFixture("comments.json"));
+        assertNotNull("El primer comentario tiene respuestas", comments.comments.get(0).repliesContinuationToken);
+        assertEquals("Sin sesión no se puede comentar", null, comments.createCommentParams);
+
+        CommentsPage replies = new CommentsParser().parse(loadFixture("replies.json"));
+        assertEquals(10, replies.comments.size());
+        assertTrue(replies.comments.get(0).isReply);
+        assertEquals("Nice troll 👌", replies.comments.get(0).text);
+        assertTrue("Hay botón de más respuestas", replies.hasMore());
+    }
+
+    @Test
+    public void createCommentParamsAreFoundWhenPresent() {
+        JsonElement loggedIn = JsonParser.parseString("{\"onResponseReceivedEndpoints\":[{\"reloadContinuationItemsCommand\":"
+                + "{\"continuationItems\":[{\"commentsHeaderRenderer\":{\"countText\":{\"simpleText\":\"3\"},"
+                + "\"createRenderer\":{\"commentSimpleboxRenderer\":{\"submitButton\":{\"buttonRenderer\":"
+                + "{\"serviceEndpoint\":{\"createCommentEndpoint\":{\"createCommentParams\":\"PARAMS\"}}}}}}}}]}}]}");
+        assertEquals("PARAMS", new CommentsParser().parse(loggedIn).createCommentParams);
     }
 
     @Test

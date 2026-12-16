@@ -172,7 +172,7 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         }
 
         if (!fromPullToRefresh && !contentLoaded) skeletonPulse.start();
-        runningTask = new FirstPageTask().start();
+        runningTask = new FirstPageTask(fromPullToRefresh || contentLoaded).start();
     }
 
     private void loadNextPage() {
@@ -180,6 +180,10 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         loadingMore = true;
         adapter.setLoadingFooterVisible(true);
         runningTask = new NextPageTask(continuationToken).start();
+    }
+
+    private void recordShownIfHome(List<VideoItem> items) {
+        if (feedType == FeedType.HOME) repository.recordHomeItemsShown(items);
     }
 
     private boolean requiresLogin() {
@@ -192,7 +196,9 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         contentLoaded = true;
         continuationToken = page.continuationToken;
         adapter.replaceAll(page.items);
+        recordShownIfHome(page.items);
         feedList.scheduleLayoutAnimation();
+        feedList.scrollToPosition(0);
 
         if (page.items.isEmpty()) {
             int bodyText = feedType == FeedType.SEARCH ? R.string.feed_empty_search_body : R.string.feed_empty_home_body;
@@ -232,8 +238,16 @@ public class FeedFragment extends Fragment implements ReloadableContent {
     }
 
     private class FirstPageTask extends BackgroundTask<FeedPage> {
+        private final boolean wantsFreshRecommendations;
+
+        FirstPageTask(boolean wantsFreshRecommendations) {
+            this.wantsFreshRecommendations = wantsFreshRecommendations;
+        }
+
         @Override
         protected FeedPage runInBackground() throws Exception {
+            // Al recargar el Inicio se piden recomendaciones distintas de las ya mostradas
+            if (wantsFreshRecommendations && feedType == FeedType.HOME) return repository.loadFreshHomeFeed();
             return repository.loadFeed(feedType, query);
         }
 
@@ -268,6 +282,7 @@ public class FeedFragment extends Fragment implements ReloadableContent {
             loadingMore = false;
             continuationToken = page.continuationToken;
             adapter.append(page.items);
+            recordShownIfHome(page.items);
         }
 
         @Override

@@ -16,4 +16,8 @@ public class CommentItem {
     public String replyCountText;
     /** true si el autor del comentario es el creador del vídeo. */
     public boolean isCreator;
+    /** Token para pedir las respuestas de este comentario, o null si no tiene. */
+    public String repliesContinuationToken;
+    /** true si es una respuesta a otro comentario (se muestra sangrada). */
+    public boolean isReply;
 }

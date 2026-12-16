@@ -687,7 +687,8 @@ public class WatchActivity extends AppCompatActivity {
 
         @Override
         protected void onFailed(Exception error) {
-            Log.w(TAG, "Return YouTube Dislike no disponible", error);
+            // El mensaje incluye el código HTTP (p. ej. "Return YouTube Dislike HTTP 403")
+            Log.w(TAG, "Return YouTube Dislike no disponible para " + videoId + ": " + error.getMessage(), error);
         }
     }
 

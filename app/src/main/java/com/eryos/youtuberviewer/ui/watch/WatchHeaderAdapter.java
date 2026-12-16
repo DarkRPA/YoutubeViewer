@@ -128,11 +128,19 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
 
         /**
          * Me gusta y no me gusta de Return YouTube Dislike; la barra se anima hasta la proporción.
+         * Si RYD no responde, se muestran al menos los "me gusta" que da YouTube (sin barra ni dislikes).
          */
         private void bindVotes() {
-            if (votes == null) return;
+            if (votes == null) {
+                String youtubeLikes = watchPage == null ? null : watchPage.likeCountText;
+                likes.setText(youtubeLikes == null ? "—" : youtubeLikes);
+                dislikes.setText("—");
+                ratio.setVisibility(View.INVISIBLE);
+                return;
+            }
             likes.setText(CountFormatter.formatCompact(votes.likes));
             dislikes.setText(CountFormatter.formatCompact(votes.dislikes));
+            ratio.setVisibility(View.VISIBLE);
             ratio.setProgressCompat((int) Math.round(votes.getLikeRatio() * 1000), true);
         }
 

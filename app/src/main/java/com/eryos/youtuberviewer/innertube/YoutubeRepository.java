@@ -17,6 +17,8 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Fachada de datos de YouTube para la interfaz: pide a {@link InnertubeClient}, interpreta con los
@@ -28,12 +30,19 @@ public class YoutubeRepository {
     private static final String BROWSE_ID_HOME = "FEwhat_to_watch";
     private static final String BROWSE_ID_SUBSCRIPTIONS = "FEsubscriptions";
     private static final String SHORTS_SEED_QUERY = "#shorts";
+    /** Al recargar el Inicio se buscan al menos estas recomendaciones nuevas... */
+    private static final int MIN_FRESH_RECOMMENDATIONS = 10;
+    /** ...pidiendo como máximo este número de páginas. */
+    private static final int MAX_PAGES_FOR_FRESH_FEED = 4;
+    /** Si incluso así quedan menos que esto, se muestra la primera página tal cual (mejor que un inicio vacío). */
+    private static final int MIN_USEFUL_FRESH_RECOMMENDATIONS = 3;
 
     private static YoutubeRepository instance;
 
     private final InnertubeClient client;
     private final AppPreferences preferences;
     private final RemoteRulesRepository rulesRepository;
+    private final RecommendationHistory recommendationHistory = new RecommendationHistory();
     private InnertubeRules cachedRules;
     private int cachedRulesVersion = -1;
 
@@ -68,6 +77,36 @@ public class YoutubeRepository {
     }
 
     /**
+     * Inicio con recomendaciones nuevas (para la recarga): descarta las ya mostradas y, si quedan pocas,
+     * sigue pidiendo páginas del feed.
+     */
+    public FeedPage loadFreshHomeFeed() throws IOException {
+        Set<String> alreadyShown = recommendationHistory.snapshot();
+        FeedPage firstPage = loadFeed(FeedType.HOME, null);
+        FeedPage fresh = new FeedPage();
+        fresh.items.addAll(RecommendationHistory.removeAlreadyShown(firstPage.items, alreadyShown));
+        fresh.continuationToken = firstPage.continuationToken;
+
+        int pagesRequested = 1;
+        while (RecommendationHistory.countRecommendations(fresh.items) < MIN_FRESH_RECOMMENDATIONS
+                && fresh.hasMore() && pagesRequested < MAX_PAGES_FOR_FRESH_FEED) {
+            FeedPage nextPage = loadMoreFeed(FeedType.HOME, fresh.continuationToken);
+            fresh.items.addAll(RecommendationHistory.removeAlreadyShown(nextPage.items, alreadyShown));
+            fresh.continuationToken = nextPage.continuationToken;
+            pagesRequested++;
+        }
+        if (RecommendationHistory.countRecommendations(fresh.items) < MIN_USEFUL_FRESH_RECOMMENDATIONS) return firstPage;
+        return fresh;
+    }
+
+    /**
+     * Registra los vídeos que se han mostrado en el Inicio (para no repetirlos al recargar).
+     */
+    public void recordHomeItemsShown(List<VideoItem> items) {
+        recommendationHistory.recordShown(items);
+    }
+
+    /**
      * Página siguiente de un feed.
      * @param feedType Tipo del feed original
      * @param continuationToken Token de la página anterior
@@ -95,6 +134,20 @@ public class YoutubeRepository {
     /** Página de comentarios (la primera usa el token de {@link WatchPage#commentsContinuationToken}). */
     public CommentsPage loadComments(String continuationToken) throws IOException {
         return new CommentsParser().parse(client.nextContinuation(continuationToken));
+    }
+
+    /**
+     * Publica un comentario en el vídeo con la cuenta del usuario.
+     * @throws IOException Si falla la red o YouTube no lo acepta
+     */
+    public void postComment(String createCommentParams, String commentText) throws IOException {
+        JsonObject response = client.createComment(createCommentParams, commentText);
+        String status = JsonNavigator.string(response, "actionResult", "status");
+        boolean created = CommentsParser.findFirstString(response, "commentId") != null;
+        if (!"STATUS_SUCCEEDED".equals(status) && !created) {
+            String feedback = JsonNavigator.textAt(response, "actionResult", "feedback");
+            throw new IOException(feedback != null ? feedback : "YouTube no ha aceptado el comentario");
+        }
     }
 
     /**

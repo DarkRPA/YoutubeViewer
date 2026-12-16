@@ -96,4 +96,14 @@
     <string name="subtitles_none">Este vídeo no tiene subtítulos</string>
     <string name="subtitles_enabled">Subtítulos: %1$s</string>
     <string name="subtitles_failed">No se han podido cargar los subtítulos (%1$s)</string>
+    <string name="comments_add_hint">Añade un comentario…</string>
+    <string name="comments_send">Publicar comentario</string>
+    <string name="comments_posted">Comentario publicado</string>
+    <string name="comments_post_failed">No se ha podido publicar: %1$s</string>
+    <string name="comments_you">Tú</string>
+    <string name="comments_now">ahora</string>
+    <string name="comments_show_replies">▾ %1$s respuestas</string>
+    <string name="comments_hide_replies">▴ Ocultar respuestas</string>
+    <string name="comments_loading_replies">Cargando respuestas…</string>
+    <string name="comments_more_replies">Mostrar más respuestas</string>
 </resources>

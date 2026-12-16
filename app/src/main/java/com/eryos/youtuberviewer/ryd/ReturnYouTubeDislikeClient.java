@@ -20,6 +20,12 @@ import okhttp3.ResponseBody;
 public class ReturnYouTubeDislikeClient {
 
     private static final String API_HOST = "returnyoutubedislikeapi.com";
+    /**
+     * La API está detrás de Cloudflare, que puede rechazar el User-Agent por defecto de OkHttp:
+     * se identifica como un navegador, igual que la extensión.
+     */
+    private static final String BROWSER_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -40,7 +46,11 @@ public class ReturnYouTubeDislikeClient {
                 .addPathSegment("votes")
                 .addQueryParameter("videoId", videoId)
                 .build();
-        Request request = new Request.Builder().url(url).build();
+        Request request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", BROWSER_USER_AGENT)
+                .header("Accept", "application/json")
+                .build();
         try (Response response = httpClient.newCall(request).execute()) {
             ResponseBody body = response.body();
             if (!response.isSuccessful() || body == null) throw new IOException("Return YouTube Dislike HTTP " + response.code());

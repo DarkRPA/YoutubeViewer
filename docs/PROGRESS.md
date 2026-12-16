@@ -382,3 +382,20 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   las pistas de texto y recuerda el idioma para los siguientes vídeos de la sesión.
 - Botón CC (`ic_subtitles`) en la barra superior del reproductor → diálogo "Desactivados" + opciones.
 - Tests: `SubtitleOptionsBuilderTest` (2). Total 58 + smoke test opcional.
+
+### v2-18 — Feed fresco, comentarios (respuestas y publicar), subtítulos y likes (HECHO)
+1. **Recargar el Inicio repetía vídeos**: `RecommendationHistory` (≤800 ids) registra lo mostrado; al recargar,
+   `YoutubeRepository.loadFreshHomeFeed` descarta recomendaciones ya vistas (Shorts y estanterías se mantienen) y pide
+   hasta 4 páginas hasta reunir 10 nuevas; si quedan <3, muestra la primera página tal cual. Tests.
+2. **Comentarios**: estructura real de respuestas (16/12/2026): items `commentViewModel` sueltos + botón "Mostrar más
+   respuestas" (fixture `replies.json`). `CommentsParser`: `repliesContinuationToken` del hilo, `isReply`,
+   `createCommentParams` (búsqueda genérica; solo llega con sesión). `CommentsAdapter` reescrito con hilos
+   desplegables (sangría, "▾ N respuestas", "Mostrar más respuestas"). Publicar: campo en el panel (solo con sesión y
+   parámetro) → `InnertubeClient.createComment` (`comment/create_comment`) → se inserta arriba como "Tú".
+   **Publicar no está probado** (requiere cuenta; el sandbox no tiene).
+3. **Subtítulos → ERROR_CODE_FAILED_RUNTIME_CHECK**: verificado en el bytecode de media3 1.8: el `TextRenderer` no
+   decodifica WebVTT en bruto ("Legacy decoding is disabled…"). Ahora el subtítulo se carga con `ProgressiveMediaSource`
+   + `SubtitleExtractor(DefaultSubtitleParserFactory)` (cues durante la extracción), como DefaultMediaSourceFactory.
+4. **Likes/dislikes**: el sandbox no resuelve returnyoutubedislikeapi.com, causa no confirmada. Se envía User-Agent de
+   navegador + Accept JSON (posible bloqueo de Cloudflare al UA de OkHttp); el log incluye el código HTTP. Respaldo:
+   `WatchPage.likeCountText` (likes de YouTube, `likeButtonViewModel`), mostrado si RYD falla.

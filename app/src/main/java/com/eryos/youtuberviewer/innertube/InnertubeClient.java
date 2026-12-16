@@ -162,6 +162,19 @@ public class InnertubeClient {
         }
     }
 
+    /**
+     * Publica un comentario con la cuenta del usuario.
+     * @param createCommentParams Parámetro de la página de comentarios ({@code CommentsPage.createCommentParams})
+     * @param commentText Texto del comentario
+     * @return Respuesta del endpoint
+     */
+    public JsonObject createComment(String createCommentParams, String commentText) throws IOException {
+        JsonObject body = new JsonObject();
+        body.addProperty("createCommentParams", createCommentParams);
+        body.addProperty("commentText", commentText);
+        return post("comment/create_comment", body);
+    }
+
     /** Secuencia de Shorts recomendada a partir de unos {@code sequenceParams}. */
     public JsonObject reelWatchSequence(String sequenceParams) throws IOException {
         JsonObject body = new JsonObject();

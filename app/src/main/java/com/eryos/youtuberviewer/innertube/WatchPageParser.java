@@ -44,6 +44,8 @@ public class WatchPageParser {
         page.channelAvatarUrl = JsonNavigator.largestImageUrl(JsonNavigator.array(owner, "thumbnail", "thumbnails"));
         page.subscriberCountText = JsonNavigator.textAt(owner, "subscriberCountText");
 
+        page.likeCountText = CommentsParser.findFirstString(
+                findFirstObjectWithKeyDeep(primaryInfo, "likeButtonViewModel"), "title");
         page.commentsContinuationToken = findCommentsToken(primaryContents);
         page.related = rendererWalker.extractFeedPage(JsonNavigator.path(watchResults, "secondaryResults"));
         return page;
@@ -63,6 +65,27 @@ public class WatchPageParser {
                         "continuationEndpoint", "continuationCommand", "token");
                 if (token != null) return token;
             }
+        }
+        return null;
+    }
+
+    /**
+     * Busca a cualquier profundidad el primer objeto con esa clave.
+     */
+    private JsonElement findFirstObjectWithKeyDeep(JsonElement node, String key) {
+        if (node == null || node.isJsonNull() || node.isJsonPrimitive()) return null;
+        if (node.isJsonArray()) {
+            for (JsonElement child : node.getAsJsonArray()) {
+                JsonElement found = findFirstObjectWithKeyDeep(child, key);
+                if (found != null) return found;
+            }
+            return null;
+        }
+        JsonObject object = node.getAsJsonObject();
+        if (object.has(key)) return object.get(key);
+        for (String childKey : object.keySet()) {
+            JsonElement found = findFirstObjectWithKeyDeep(object.get(childKey), key);
+            if (found != null) return found;
         }
         return null;
     }

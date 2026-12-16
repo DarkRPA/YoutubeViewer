@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Interpreta una página de comentarios ({@code next} con token de continuación).
+ * Interpreta una página de comentarios ({@code next} con token de continuación) o de respuestas a un comentario.
  *
  * Desde 2024 YouTube separa la estructura de la lista ({@code commentThreadRenderer}, que solo contiene
  * claves) de los datos ({@code commentEntityPayload} dentro de {@code frameworkUpdates}). Aquí se unen
@@ -33,10 +33,17 @@ public class CommentsParser {
                 String totalCount = JsonNavigator.textAt(item, "commentsHeaderRenderer", "countText");
                 if (totalCount != null) page.totalCountText = totalCount;
 
-                String commentKey = JsonNavigator.string(item, "commentThreadRenderer", "commentViewModel",
-                        "commentViewModel", "commentKey");
+                // Comentario de primer nivel (dentro de un hilo) o respuesta (viewModel suelto)
+                JsonObject thread = JsonNavigator.object(item, "commentThreadRenderer");
+                String commentKey = thread != null
+                        ? JsonNavigator.string(thread, "commentViewModel", "commentViewModel", "commentKey")
+                        : JsonNavigator.string(item, "commentViewModel", "commentKey");
                 JsonObject payload = commentKey == null ? null : payloadsByKey.get(commentKey);
-                if (payload != null) page.comments.add(toCommentItem(payload));
+                if (payload != null) {
+                    CommentItem comment = toCommentItem(payload);
+                    if (thread != null) comment.repliesContinuationToken = findRepliesToken(thread);
+                    page.comments.add(comment);
+                }
 
                 String token = JsonNavigator.string(item, "continuationItemRenderer", "continuationEndpoint",
                         "continuationCommand", "token");
@@ -47,7 +54,37 @@ public class CommentsParser {
                 if (token != null) page.continuationToken = token;
             }
         }
+        page.createCommentParams = findFirstString(commentsResponse, "createCommentParams");
         return page;
+    }
+
+    /**
+     * El token de las respuestas está en {@code replies.commentRepliesRenderer} del hilo.
+     */
+    private String findRepliesToken(JsonObject thread) {
+        JsonElement repliesRenderer = JsonNavigator.path(thread, "replies", "commentRepliesRenderer");
+        return findFirstString(repliesRenderer, "token");
+    }
+
+    /**
+     * Busca recursivamente el primer valor de texto con esa clave (la ruta exacta cambia con frecuencia).
+     */
+    static String findFirstString(JsonElement node, String key) {
+        if (node == null || node.isJsonNull() || node.isJsonPrimitive()) return null;
+        if (node.isJsonArray()) {
+            for (JsonElement child : node.getAsJsonArray()) {
+                String found = findFirstString(child, key);
+                if (found != null) return found;
+            }
+            return null;
+        }
+        for (Map.Entry<String, JsonElement> entry : node.getAsJsonObject().entrySet()) {
+            JsonElement value = entry.getValue();
+            if (entry.getKey().equals(key) && value.isJsonPrimitive()) return value.getAsString();
+            String found = findFirstString(value, key);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private Map<String, JsonObject> indexCommentPayloads(JsonElement commentsResponse) {
@@ -71,6 +108,8 @@ public class CommentsParser {
         comment.isCreator = isCreator != null && isCreator.isJsonPrimitive() && isCreator.getAsBoolean();
         comment.likeCountText = emptyToNull(JsonNavigator.string(payload, "toolbar", "likeCountNotliked"));
         comment.replyCountText = emptyToNull(JsonNavigator.string(payload, "toolbar", "replyCount"));
+        JsonElement replyLevel = JsonNavigator.path(payload, "properties", "replyLevel");
+        comment.isReply = replyLevel != null && replyLevel.isJsonPrimitive() && replyLevel.getAsInt() > 0;
         return comment;
     }
 

@@ -4,6 +4,7 @@ import android.net.Uri;
 
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
@@ -13,7 +14,11 @@ import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
-import androidx.media3.exoplayer.source.SingleSampleMediaSource;
+import androidx.media3.extractor.Extractor;
+import androidx.media3.extractor.ExtractorsFactory;
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory;
+import androidx.media3.extractor.text.SubtitleExtractor;
+import androidx.media3.extractor.text.SubtitleParser;
 
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamFormat;
@@ -67,14 +72,36 @@ public final class StreamMediaSourceFactory {
 
     /**
      * Subtítulo local (descargado previamente por {@link SubtitleDownloader}), marcado como pista por defecto.
+     *
+     * Desde Media3 1.4 el renderer de texto ya no decodifica WebVTT por sí mismo: exige que el subtítulo se
+     * convierta a "cues" durante la extracción (si no, falla con ERROR_CODE_FAILED_RUNTIME_CHECK). Por eso se
+     * carga como fuente progresiva con un {@link SubtitleExtractor}, igual que hace DefaultMediaSourceFactory.
      */
     private static MediaSource createSubtitleSource(Uri subtitleFile, String language) {
-        MediaItem.SubtitleConfiguration subtitle = new MediaItem.SubtitleConfiguration.Builder(subtitleFile)
-                .setMimeType(MimeTypes.TEXT_VTT)
+        Format subtitleFormat = new Format.Builder()
+                .setSampleMimeType(MimeTypes.TEXT_VTT)
                 .setLanguage(language)
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                 .build();
-        return new SingleSampleMediaSource.Factory(new FileDataSource.Factory()).createMediaSource(subtitle, C.TIME_UNSET);
+        return new ProgressiveMediaSource.Factory(new FileDataSource.Factory(), new WebVttExtractorsFactory(subtitleFormat))
+                .createMediaSource(MediaItem.fromUri(subtitleFile));
+    }
+
+    /**
+     * Crea el extractor que convierte el fichero WebVTT en cues para el reproductor.
+     */
+    private static class WebVttExtractorsFactory implements ExtractorsFactory {
+        private final Format subtitleFormat;
+
+        WebVttExtractorsFactory(Format subtitleFormat) {
+            this.subtitleFormat = subtitleFormat;
+        }
+
+        @Override
+        public Extractor[] createExtractors() {
+            SubtitleParser parser = new DefaultSubtitleParserFactory().create(subtitleFormat);
+            return new Extractor[]{new SubtitleExtractor(parser, subtitleFormat)};
+        }
     }
 
     /**
