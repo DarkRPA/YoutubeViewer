@@ -89,4 +89,11 @@
     <string name="mini_player_play_pause">Reproducir o pausar</string>
     <string name="mini_player_close">Cerrar vídeo</string>
     <string name="player_loading_fast">Cargando vídeo…</string>
+    <string name="subtitles_button">Subtítulos</string>
+    <string name="subtitles_title">Subtítulos</string>
+    <string name="subtitles_off">Desactivados</string>
+    <string name="subtitles_automatic_suffix">%1$s · automáticos</string>
+    <string name="subtitles_none">Este vídeo no tiene subtítulos</string>
+    <string name="subtitles_enabled">Subtítulos: %1$s</string>
+    <string name="subtitles_failed">No se han podido cargar los subtítulos (%1$s)</string>
 </resources>

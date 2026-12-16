@@ -3,18 +3,24 @@ package com.eryos.youtuberviewer.player;
 import android.net.Uri;
 
 import androidx.annotation.OptIn;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.FileDataSource;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+import androidx.media3.exoplayer.source.SingleSampleMediaSource;
 
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamFormat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -37,12 +43,38 @@ public final class StreamMediaSourceFactory {
      * @return Fuente lista para {@code ExoPlayer.setMediaSource}
      */
     public static MediaSource create(SelectedStreams selectedStreams) {
-        if (selectedStreams.isHls()) return createHlsSource(selectedStreams.getVideoFormat());
-        MediaSource videoSource = createProgressiveSource(selectedStreams.getVideoFormat());
-        if (!selectedStreams.hasSeparateAudio()) return videoSource;
+        return create(selectedStreams, null, null);
+    }
 
-        MediaSource audioSource = createProgressiveSource(selectedStreams.getAudioFormat());
-        return new MergingMediaSource(true, videoSource, audioSource);
+    /**
+     * @param selectedStreams Streams de vídeo y audio elegidos
+     * @param subtitleFile Subtítulo WebVTT ya descargado o null
+     * @param subtitleLanguage Idioma del subtítulo (o null)
+     * @return Fuente con vídeo, audio y, si se indica, el subtítulo
+     */
+    public static MediaSource create(SelectedStreams selectedStreams, Uri subtitleFile, String subtitleLanguage) {
+        List<MediaSource> sources = new ArrayList<>();
+        if (selectedStreams.isHls()) {
+            sources.add(createHlsSource(selectedStreams.getVideoFormat()));
+        } else {
+            sources.add(createProgressiveSource(selectedStreams.getVideoFormat()));
+            if (selectedStreams.hasSeparateAudio()) sources.add(createProgressiveSource(selectedStreams.getAudioFormat()));
+        }
+        if (subtitleFile != null) sources.add(createSubtitleSource(subtitleFile, subtitleLanguage));
+        if (sources.size() == 1) return sources.get(0);
+        return new MergingMediaSource(true, sources.toArray(new MediaSource[0]));
+    }
+
+    /**
+     * Subtítulo local (descargado previamente por {@link SubtitleDownloader}), marcado como pista por defecto.
+     */
+    private static MediaSource createSubtitleSource(Uri subtitleFile, String language) {
+        MediaItem.SubtitleConfiguration subtitle = new MediaItem.SubtitleConfiguration.Builder(subtitleFile)
+                .setMimeType(MimeTypes.TEXT_VTT)
+                .setLanguage(language)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build();
+        return new SingleSampleMediaSource.Factory(new FileDataSource.Factory()).createMediaSource(subtitle, C.TIME_UNSET);
     }
 
     /**

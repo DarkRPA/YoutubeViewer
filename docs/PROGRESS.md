@@ -365,3 +365,20 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   llamada en `ACTION_UP`. Afecta también al reproductor sin conexión.
 - Usuario informa (vía rápida): el error HTTP ocurre en el primer vídeo tras abrir la app y los siguientes funcionan;
   la recuperación automática a yt-dlp lo cubre. Causa raíz aún sin datos (pendiente el código HTTP del log).
+
+### v2-17 — Subtítulos (HECHO)
+- Comprobado (16/12/2026): las pistas de `captions.playerCaptionsTracklistRenderer.captionTracks` del cliente IOS se
+  descargan en WebVTT con `&fmt=vtt` (HTTP 200). La traducción (`&tlang=xx`) devolvió 429 desde el sandbox (límite
+  anti-bots, probablemente por la IP); por eso los subtítulos se descargan antes de aplicarlos.
+- Modelo: `StreamInfo.subtitles` / `automaticCaptions` (formato de yt-dlp, `SubtitleTrack`). `PlayerResponseConverter
+  .addCaptions` traduce las pistas de la vía rápida a ese formato (asr → automático "-orig") y añade la traducción
+  automática al idioma del dispositivo si no hay pista en él.
+- `SubtitleOptionsBuilder` (testeado): manuales primero (idioma del dispositivo arriba) y automáticos solo en el
+  idioma original y en el del dispositivo; solo WebVTT.
+- `SubtitleDownloader`: descarga a `cache/subtitles` y valida la cabecera WEBVTT; si falla, solo se avisa (un
+  subtítulo cargado por ExoPlayer que fallase pararía la reproducción).
+- `StreamMediaSourceFactory.create(streams, subtitleFile, lang)` fusiona un `SingleSampleMediaSource` (FileDataSource)
+  marcado como pista por defecto. `PlaybackSession.setSubtitle` lo aplica sin perder la posición, activa/desactiva
+  las pistas de texto y recuerda el idioma para los siguientes vídeos de la sesión.
+- Botón CC (`ic_subtitles`) en la barra superior del reproductor → diálogo "Desactivados" + opciones.
+- Tests: `SubtitleOptionsBuilderTest` (2). Total 58 + smoke test opcional.

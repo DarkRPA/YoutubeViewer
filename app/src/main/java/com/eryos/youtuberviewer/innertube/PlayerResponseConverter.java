@@ -2,11 +2,13 @@ package com.eryos.youtuberviewer.innertube;
 
 import com.eryos.youtuberviewer.extractor.StreamFormat;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
+import com.eryos.youtuberviewer.extractor.SubtitleTrack;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Locale;
 
 /**
@@ -44,6 +46,8 @@ public class PlayerResponseConverter {
         addFormats(info, JsonNavigator.array(playerResponse, "streamingData", "adaptiveFormats"), userAgent);
         addFormats(info, JsonNavigator.array(playerResponse, "streamingData", "formats"), userAgent);
         addHlsManifest(info, JsonNavigator.string(playerResponse, "streamingData", "hlsManifestUrl"), userAgent);
+        addCaptions(info, JsonNavigator.object(playerResponse, "captions", "playerCaptionsTracklistRenderer"),
+                Locale.getDefault().getLanguage());
         if (info.getFormatsOrEmpty().isEmpty()) throw new IOException("La respuesta no trae URLs directas");
         return info;
     }
@@ -54,6 +58,42 @@ public class PlayerResponseConverter {
             // Los formatos con firma cifrada ("signatureCipher") no se pueden usar sin yt-dlp
             if (url == null) continue;
             info.formats.add(toStreamFormat(formatElement.getAsJsonObject(), url, userAgent));
+        }
+    }
+
+    /**
+     * Convierte las pistas de subtítulos al formato de yt-dlp. Las de tipo {@code asr} (reconocimiento de voz)
+     * son automáticas y se marcan como originales; además se ofrece la traducción automática al idioma del
+     * dispositivo si el vídeo no tiene subtítulos en él.
+     */
+    void addCaptions(StreamInfo info, JsonObject captionsRenderer, String deviceLanguage) {
+        if (captionsRenderer == null) return;
+        String firstTrackUrl = null;
+        boolean hasDeviceLanguage = false;
+        for (JsonElement track : JsonNavigator.array(captionsRenderer, "captionTracks")) {
+            String baseUrl = JsonNavigator.string(track, "baseUrl");
+            String languageCode = JsonNavigator.string(track, "languageCode");
+            if (baseUrl == null || languageCode == null) continue;
+            if (firstTrackUrl == null) firstTrackUrl = baseUrl;
+            if (languageCode.startsWith(deviceLanguage)) hasDeviceLanguage = true;
+
+            SubtitleTrack subtitle = new SubtitleTrack();
+            subtitle.ext = "vtt";
+            subtitle.url = baseUrl + "&fmt=vtt";
+            subtitle.name = JsonNavigator.textAt(track, "name");
+            boolean automatic = "asr".equals(JsonNavigator.string(track, "kind"));
+            if (automatic) {
+                info.automaticCaptions.put(languageCode + "-orig", Collections.singletonList(subtitle));
+            } else {
+                info.subtitles.put(languageCode, Collections.singletonList(subtitle));
+            }
+        }
+        if (firstTrackUrl != null && !hasDeviceLanguage) {
+            SubtitleTrack translated = new SubtitleTrack();
+            translated.ext = "vtt";
+            translated.url = firstTrackUrl + "&fmt=vtt&tlang=" + deviceLanguage;
+            translated.name = new Locale(deviceLanguage).getDisplayLanguage(new Locale(deviceLanguage)) + " (traducción)";
+            info.automaticCaptions.put(deviceLanguage, Collections.singletonList(translated));
         }
     }
 

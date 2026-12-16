@@ -1,11 +1,13 @@
 package com.eryos.youtuberviewer.player;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
+import androidx.media3.common.C;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -14,6 +16,7 @@ import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
+import com.eryos.youtuberviewer.extractor.SubtitleOption;
 import com.eryos.youtuberviewer.settings.AppPreferences;
 import com.eryos.youtuberviewer.sponsorblock.SegmentSkipController;
 import com.eryos.youtuberviewer.sponsorblock.SponsorSegment;
@@ -49,6 +52,11 @@ public final class PlaybackSession {
     private SegmentSkipController segmentSkipController;
     private StreamQualityController qualityController;
     private List<SponsorSegment> sponsorSegments = new ArrayList<>();
+
+    private SubtitleOption currentSubtitle;
+    private Uri currentSubtitleFile;
+    /** Idioma de subtítulos elegido por el usuario: se activa solo en los siguientes vídeos que lo tengan. */
+    private String preferredSubtitleLanguage;
 
     private String videoId;
     private String title;
@@ -107,6 +115,8 @@ public final class PlaybackSession {
         sponsorSegments = new ArrayList<>();
         segmentSkipController.start(sponsorSegments);
         rebufferDetector.reset();
+        currentSubtitle = null;
+        currentSubtitleFile = null;
         notifyListeners();
     }
 
@@ -136,6 +146,28 @@ public final class PlaybackSession {
         rebufferDetector.reset();
         if (selected != null) applyStreams(selected, player.getCurrentPosition(), player.getPlayWhenReady());
         return selected;
+    }
+
+    /**
+     * Activa un subtítulo ya descargado (o los desactiva con null) sin perder la posición.
+     * @param option Subtítulo elegido o null para desactivarlos
+     * @param localFile Fichero WebVTT local (null si se desactivan)
+     */
+    public void setSubtitle(SubtitleOption option, Uri localFile) {
+        currentSubtitle = option;
+        currentSubtitleFile = localFile;
+        preferredSubtitleLanguage = option == null ? null : option.getBaseLanguage();
+        SelectedStreams streams = qualityController == null ? null : qualityController.getCurrentStreams();
+        if (streams != null) applyStreams(streams, player.getCurrentPosition(), player.getPlayWhenReady());
+    }
+
+    public SubtitleOption getCurrentSubtitle() {
+        return currentSubtitle;
+    }
+
+    /** @return Idioma de subtítulos que el usuario eligió la última vez (o null) */
+    public String getPreferredSubtitleLanguage() {
+        return preferredSubtitleLanguage;
     }
 
     /**
@@ -204,7 +236,13 @@ public final class PlaybackSession {
     }
 
     private void applyStreams(SelectedStreams selected, long positionMillis, boolean playWhenReady) {
-        player.setMediaSource(StreamMediaSourceFactory.create(selected), positionMillis);
+        String subtitleLanguage = currentSubtitle == null ? null : currentSubtitle.languageCode;
+        // Las pistas de texto solo se activan si hay un subtítulo elegido
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, currentSubtitleFile == null)
+                .setPreferredTextLanguage(subtitleLanguage)
+                .build());
+        player.setMediaSource(StreamMediaSourceFactory.create(selected, currentSubtitleFile, subtitleLanguage), positionMillis);
         player.prepare();
         player.setPlayWhenReady(playWhenReady);
     }

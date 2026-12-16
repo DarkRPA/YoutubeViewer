@@ -33,6 +33,8 @@ import com.eryos.youtuberviewer.browser.YoutubeUrls;
 import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
+import com.eryos.youtuberviewer.extractor.SubtitleOption;
+import com.eryos.youtuberviewer.extractor.SubtitleOptionsBuilder;
 import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
 import com.eryos.youtuberviewer.innertube.FastPathHealth;
 import com.eryos.youtuberviewer.innertube.YoutubeRepository;
@@ -60,6 +62,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Pantalla de un vídeo. Reproduce con Media3 el stream de mayor bitrate obtenido con yt-dlp y muestra,
@@ -259,6 +262,7 @@ public class WatchActivity extends AppCompatActivity {
         findViewById(R.id.player_comments_button).setOnClickListener(new ClickAction(ClickAction.TOGGLE_COMMENTS));
         findViewById(R.id.player_info_button).setOnClickListener(new ClickAction(ClickAction.STREAM_INFO));
         findViewById(R.id.player_quality_button).setOnClickListener(new ClickAction(ClickAction.QUALITY));
+        findViewById(R.id.player_subtitles_button).setOnClickListener(new ClickAction(ClickAction.SUBTITLES));
         findViewById(R.id.player_retry_button).setOnClickListener(new ClickAction(ClickAction.RETRY));
         findViewById(R.id.player_external_button).setOnClickListener(new ClickAction(ClickAction.OPEN_EXTERNAL));
         findViewById(R.id.comments_close_button).setOnClickListener(new ClickAction(ClickAction.CLOSE_COMMENTS));
@@ -328,6 +332,106 @@ public class WatchActivity extends AppCompatActivity {
         }
         debugOverlay.setText(selectedStreams.describe());
         loadingOverlay.markReady(new StartPlayback());
+        enablePreferredSubtitleIfAvailable();
+    }
+
+    // ---------------------------------------------------------------- Subtítulos
+
+    private List<SubtitleOption> listSubtitleOptions() {
+        if (currentStreamInfo == null) return new ArrayList<>();
+        return SubtitleOptionsBuilder.build(currentStreamInfo, Locale.getDefault().getLanguage());
+    }
+
+    /**
+     * Si el usuario eligió un idioma de subtítulos en un vídeo anterior, se activa en este si existe
+     * (se prefieren los manuales a los automáticos).
+     */
+    private void enablePreferredSubtitleIfAvailable() {
+        String preferredLanguage = session.getPreferredSubtitleLanguage();
+        if (preferredLanguage == null) return;
+        for (SubtitleOption option : listSubtitleOptions()) {
+            if (option.getBaseLanguage().equalsIgnoreCase(preferredLanguage)) {
+                runningTasks.add(new SubtitleDownloadTask(option, false).start());
+                return;
+            }
+        }
+    }
+
+    private void showSubtitlesDialog() {
+        List<SubtitleOption> options = listSubtitleOptions();
+        if (options.isEmpty()) {
+            Toast.makeText(this, currentStreamInfo == null ? R.string.quality_not_ready : R.string.subtitles_none,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[options.size() + 1];
+        labels[0] = getString(R.string.subtitles_off);
+        int checkedIndex = 0;
+        SubtitleOption current = session.getCurrentSubtitle();
+        for (int index = 0; index < options.size(); index++) {
+            SubtitleOption option = options.get(index);
+            labels[index + 1] = option.automatic ? getString(R.string.subtitles_automatic_suffix, option.label) : option.label;
+            if (current != null && current.vttUrl.equals(option.vttUrl)) checkedIndex = index + 1;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.subtitles_title)
+                .setSingleChoiceItems(labels, checkedIndex, new SubtitleChosenListener(options))
+                .show();
+    }
+
+    private class SubtitleChosenListener implements DialogInterface.OnClickListener {
+        private final List<SubtitleOption> options;
+
+        SubtitleChosenListener(List<SubtitleOption> options) {
+            this.options = options;
+        }
+
+        @Override
+        public void onClick(DialogInterface dialog, int which) {
+            dialog.dismiss();
+            if (which == 0) {
+                session.setSubtitle(null, null);
+                return;
+            }
+            runningTasks.add(new SubtitleDownloadTask(options.get(which - 1), true).start());
+        }
+    }
+
+    /**
+     * Descarga el subtítulo y, si todo va bien, lo activa. Un fallo solo muestra un aviso.
+     */
+    private class SubtitleDownloadTask extends BackgroundTask<Uri> {
+        private final SubtitleOption option;
+        private final boolean chosenByUser;
+        private final String taskVideoId = videoId;
+
+        SubtitleDownloadTask(SubtitleOption option, boolean chosenByUser) {
+            this.option = option;
+            this.chosenByUser = chosenByUser;
+        }
+
+        @Override
+        protected Uri runInBackground() throws Exception {
+            return new SubtitleDownloader(WatchActivity.this).download(taskVideoId, option);
+        }
+
+        @Override
+        protected void onSucceeded(Uri subtitleFile) {
+            if (!taskVideoId.equals(videoId)) return;
+            session.setSubtitle(option, subtitleFile);
+            if (chosenByUser) {
+                Toast.makeText(WatchActivity.this, getString(R.string.subtitles_enabled, option.label), Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            Log.w(TAG, "No se han podido descargar los subtítulos " + option.languageCode, error);
+            if (chosenByUser) {
+                Toast.makeText(WatchActivity.this, getString(R.string.subtitles_failed, error.getMessage()),
+                        Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     /**
@@ -741,6 +845,7 @@ public class WatchActivity extends AppCompatActivity {
         static final int OPEN_EXTERNAL = 4;
         static final int CLOSE_COMMENTS = 5;
         static final int QUALITY = 6;
+        static final int SUBTITLES = 7;
         private final int action;
 
         ClickAction(int action) {
@@ -765,6 +870,8 @@ public class WatchActivity extends AppCompatActivity {
                 layoutController.setCommentsOpen(false);
             } else if (action == QUALITY) {
                 showQualityDialog();
+            } else if (action == SUBTITLES) {
+                showSubtitlesDialog();
             }
         }
     }
