@@ -11,7 +11,7 @@ import androidx.work.Data;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
-import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
 import com.eryos.youtuberviewer.settings.AppPreferences;
 
 import java.io.IOException;
@@ -20,13 +20,13 @@ import java.io.IOException;
  * Comprueba el manifest de reglas del AdBlock publicado en GitHub y aplica la nueva versión si existe,
  * sin necesidad de actualizar la app.
  */
-public class AdBlockRulesUpdateWorker extends Worker {
+public class RemoteRulesUpdateWorker extends Worker {
 
     public static final String KEY_RESULT = "result";
 
     private static final String TAG = "AdBlockUpdate";
 
-    public AdBlockRulesUpdateWorker(@NonNull Context context, @NonNull WorkerParameters workerParameters) {
+    public RemoteRulesUpdateWorker(@NonNull Context context, @NonNull WorkerParameters workerParameters) {
         super(context, workerParameters);
     }
 
@@ -34,11 +34,11 @@ public class AdBlockRulesUpdateWorker extends Worker {
     @Override
     public Result doWork() {
         Context context = getApplicationContext();
-        AdBlockRulesRepository repository = AdBlockRulesRepository.getInstance(context);
+        RemoteRulesRepository repository = RemoteRulesRepository.getInstance(context);
         UpdateStatusStore statusStore = new UpdateStatusStore(context);
         try {
             if (repository.getActiveRuleSet().getVersion() == 0) repository.loadActiveRuleSet();
-            AdBlockRulesRepository.UpdateResult result =
+            RemoteRulesRepository.UpdateResult result =
                     repository.updateFromRemote(new AppPreferences(context).getAdBlockManifestUrl(), getAppVersionCode(context));
             statusStore.recordAdBlockCheck(result.name());
             Log.i(TAG, "Actualización de reglas: " + result);

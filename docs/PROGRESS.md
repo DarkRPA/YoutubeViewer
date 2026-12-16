@@ -228,3 +228,25 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   de la app en 8-9) con miniatura de fotograma (Glide), duración, tamaño y antigüedad; toque → `OfflinePlayerActivity`
   (barra morada + doble toque), pulsación larga → borrar. Pull-to-refresh.
 - Tests: `AdSmashGameTest` (5), `DownloadsStoreTest` (3).
+
+### v2-7 — Ocultar Shorts, limpieza y revisión (HECHO)
+- "Desactivar Shorts por completo" (`hide_shorts`): oculta la pestaña, `YoutubeRepository` elimina los Shorts del
+  inicio, suscripciones, búsqueda y relacionados; al cambiar el ajuste `MainActivity` recarga las pestañas.
+- Eliminado el AdBlock de red/cosmético de la v1 (solo servía para el WebView): `AdBlockEngine`,
+  `FilterListParser`, `CosmeticScriptInjector`, listas `youtube-network/cosmetic/scriptlets` y EasyList.
+  El sistema de reglas remotas se conserva y se renombra a `rules/RemoteRulesRepository` (`RuleSet`,
+  `RulesManifest`, `updates/RemoteRulesUpdateWorker`). Ahora solo transporta `innertube-rules.json`, cuyo
+  `adKeys` es el filtro de anuncios. Manifest de reglas versión 3. (Los nombres de trabajos WorkManager y claves
+  de preferencias con "adblock" se mantienen para no dejar trabajos huérfanos.)
+- Lint: 0 errores. 0 lambdas/referencias a métodos en Java. 34 tests + smoke test real OK (16/12/2026).
+- APK arm64 debug ≈ 69 MB.
+
+## Estado v2 y pendientes
+- **Verificado aquí**: compilación, tests JVM (parsers con respuestas reales, selector, juego, etc.), smoke test
+  real de Innertube sin cuenta (búsqueda, vídeo, relacionados, comentarios, Shorts).
+- **Sin verificar (requiere móvil)**: todo lo visual y de reproducción, login de Google y endpoints con cuenta
+  (inicio personalizado, suscripciones), RYD real, gestos (doble toque), transiciones de comentarios en
+  horizontal, rendimiento de la pre-extracción de Shorts.
+- Pendiente del usuario: crear el repo público de reglas y cambiar `AppPreferences.DEFAULT_ADBLOCK_MANIFEST_URL`.
+- Ideas: respuestas a comentarios, página de canal, formato Premium HLS (616) con cuenta Premium, reproducción en
+  segundo plano / PiP.

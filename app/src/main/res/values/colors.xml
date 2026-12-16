@@ -2,7 +2,6 @@
 <resources>
     <!-- Paleta de marca: acento morado -->
     <color name="purple_primary">#8B5CF6</color>
-    <color name="purple_primary_dark">#6D28D9</color>
     <color name="purple_secondary">#C084FC</color>
     <color name="purple_container_light">#EDE4FF</color>
     <color name="purple_container_dark">#3B2470</color>
@@ -29,6 +28,5 @@
     <color name="shimmer_base">#E6E0F0</color>
 
     <color name="duration_badge">#CC000000</color>
-    <color name="player_overlay">#99000000</color>
     <color name="dislike_bar">#5A5370</color>
 </resources>

@@ -49,7 +49,7 @@
     <PreferenceCategory app:title="Actualizaciones">
         <Preference
             app:key="adblock_status"
-            app:title="Reglas del AdBlock" />
+            app:title="Reglas de filtrado (AdBlock)" />
         <EditTextPreference
             app:key="adblock_manifest_url"
             app:title="URL del manifest de reglas"

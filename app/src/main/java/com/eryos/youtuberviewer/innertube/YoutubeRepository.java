@@ -3,8 +3,8 @@ package com.eryos.youtuberviewer.innertube;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
-import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.rules.RuleSet;
+import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
 import com.eryos.youtuberviewer.innertube.model.CommentsPage;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
@@ -32,7 +32,7 @@ public class YoutubeRepository {
 
     private final InnertubeClient client;
     private final AppPreferences preferences;
-    private final AdBlockRulesRepository rulesRepository;
+    private final RemoteRulesRepository rulesRepository;
     private InnertubeRules cachedRules;
     private int cachedRulesVersion = -1;
 
@@ -41,7 +41,7 @@ public class YoutubeRepository {
         this.client = new InnertubeClient(new WebViewSessionCookieProvider(),
                 new SharedPreferencesConfigStore(applicationContext));
         this.preferences = new AppPreferences(applicationContext);
-        this.rulesRepository = AdBlockRulesRepository.getInstance(applicationContext);
+        this.rulesRepository = RemoteRulesRepository.getInstance(applicationContext);
     }
 
     public static synchronized YoutubeRepository getInstance(Context context) {
@@ -144,7 +144,7 @@ public class YoutubeRepository {
      * Reglas de interpretación activas (las del repositorio de reglas actualizable).
      */
     private synchronized InnertubeRules getRules() {
-        AdBlockRuleSet ruleSet = rulesRepository.getActiveRuleSet();
+        RuleSet ruleSet = rulesRepository.getActiveRuleSet();
         if (cachedRules == null || cachedRulesVersion != ruleSet.getVersion()) {
             cachedRules = InnertubeRules.fromJson(ruleSet.getInnertubeRulesJson());
             cachedRulesVersion = ruleSet.getVersion();

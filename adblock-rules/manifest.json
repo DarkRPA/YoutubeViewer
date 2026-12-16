@@ -1,41 +1,12 @@
 {
-  "version": 2,
+  "version": 3,
   "minAppVersionCode": 1,
   "files": [
-    {
-      "name": "youtube-network.txt",
-      "url": "youtube-network.txt",
-      "sha256": "22a34ecb1ffcf5a9406b516a44faf7308a2d65f92db88ae8a8273e6bd4beb4f5",
-      "type": "network",
-      "domainRulesOnly": false
-    },
-    {
-      "name": "easylist.txt",
-      "url": "https://easylist.to/easylist/easylist.txt",
-      "sha256": null,
-      "type": "network",
-      "domainRulesOnly": true
-    },
-    {
-      "name": "youtube-cosmetic.css",
-      "url": "youtube-cosmetic.css",
-      "sha256": "394fff29b19bec05658ac92e4da02add8fbb0c0c51a6d4ffa996fb4b2b0636d8",
-      "type": "cosmetic",
-      "domainRulesOnly": false
-    },
-    {
-      "name": "youtube-scriptlets.js",
-      "url": "youtube-scriptlets.js",
-      "sha256": "dc8cff58bf416bee49a1cb58a9bdde611ae00bf3e850d484760fc5e5ae9d6db4",
-      "type": "scriptlet",
-      "domainRulesOnly": false
-    },
     {
       "name": "innertube-rules.json",
       "url": "innertube-rules.json",
       "sha256": "bcc4f26e0be14b98700f6107875d8054ba1ac85417a3f402a803fcc0a2a1faf8",
-      "type": "innertube",
-      "domainRulesOnly": false
+      "type": "innertube"
     }
   ]
 }

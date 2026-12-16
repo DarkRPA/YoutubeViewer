@@ -1,4 +1,4 @@
-package com.eryos.youtuberviewer.adblock;
+package com.eryos.youtuberviewer.rules;
 
 import android.content.Context;
 import android.content.res.AssetManager;
@@ -11,7 +11,6 @@ import com.google.gson.Gson;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -30,15 +29,15 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 /**
- * Gestiona las reglas del AdBlock almacenadas en el dispositivo: instalación inicial desde los assets,
+ * Gestiona las reglas remotas (filtrado de anuncios e interpretación de Innertube) almacenadas en el dispositivo: instalación inicial desde los assets,
  * carga en memoria y actualización desde el repositorio remoto sin necesidad de actualizar la app.
  *
  * Estructura en disco: {@code filesDir/adblock/active/} contiene {@code manifest.json} y los ficheros de reglas.
  * Las actualizaciones se descargan en un directorio temporal y se activan con un renombrado atómico.
  */
-public class AdBlockRulesRepository {
+public class RemoteRulesRepository {
 
-    private static final String TAG = "AdBlockRules";
+    private static final String TAG = "RemoteRules";
     private static final String MANIFEST_FILE_NAME = "manifest.json";
     private static final String ASSETS_DIRECTORY = "adblock";
     private static final long UNVERSIONED_LIST_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(3);
@@ -48,10 +47,10 @@ public class AdBlockRulesRepository {
 
     /** Recibe en el hilo principal el aviso de que el conjunto de reglas activo ha cambiado. */
     public interface RuleSetChangeListener {
-        void onRuleSetChanged(AdBlockRuleSet newRuleSet);
+        void onRuleSetChanged(RuleSet newRuleSet);
     }
 
-    private static AdBlockRulesRepository instance;
+    private static RemoteRulesRepository instance;
 
     private final Context applicationContext;
     private final File rootDirectory;
@@ -59,10 +58,10 @@ public class AdBlockRulesRepository {
     private final Gson gson = new Gson();
     private final OkHttpClient httpClient;
     private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
-    private volatile AdBlockRuleSet activeRuleSet = AdBlockRuleSet.createEmpty();
+    private volatile RuleSet activeRuleSet = RuleSet.createEmpty();
     private volatile RuleSetChangeListener ruleSetChangeListener;
 
-    private AdBlockRulesRepository(Context context) {
+    private RemoteRulesRepository(Context context) {
         this.applicationContext = context.getApplicationContext();
         this.rootDirectory = new File(applicationContext.getFilesDir(), "adblock");
         this.activeDirectory = new File(rootDirectory, "active");
@@ -76,15 +75,15 @@ public class AdBlockRulesRepository {
      * @param context Cualquier contexto de la aplicación
      * @return Instancia única del repositorio
      */
-    public static synchronized AdBlockRulesRepository getInstance(Context context) {
-        if (instance == null) instance = new AdBlockRulesRepository(context);
+    public static synchronized RemoteRulesRepository getInstance(Context context) {
+        if (instance == null) instance = new RemoteRulesRepository(context);
         return instance;
     }
 
     /**
      * @return Conjunto de reglas actualmente activo (nunca null)
      */
-    public AdBlockRuleSet getActiveRuleSet() {
+    public RuleSet getActiveRuleSet() {
         return activeRuleSet;
     }
 
@@ -99,15 +98,15 @@ public class AdBlockRulesRepository {
     /**
      * Sustituye el conjunto activo y avisa al receptor registrado en el hilo principal.
      */
-    private void publishRuleSet(AdBlockRuleSet newRuleSet) {
+    private void publishRuleSet(RuleSet newRuleSet) {
         activeRuleSet = newRuleSet;
         mainThreadHandler.post(new RuleSetChangeNotification(newRuleSet));
     }
 
     private class RuleSetChangeNotification implements Runnable {
-        private final AdBlockRuleSet newRuleSet;
+        private final RuleSet newRuleSet;
 
-        RuleSetChangeNotification(AdBlockRuleSet newRuleSet) {
+        RuleSetChangeNotification(RuleSet newRuleSet) {
             this.newRuleSet = newRuleSet;
         }
 
@@ -126,10 +125,9 @@ public class AdBlockRulesRepository {
         try {
             installBundledRulesIfNewer();
             publishRuleSet(parseRuleSetFromDirectory(activeDirectory));
-            Log.i(TAG, "Reglas cargadas: versión " + activeRuleSet.getVersion() + ", "
-                    + activeRuleSet.getNetworkEngine().getBlockingRuleCount() + " reglas de red");
+            Log.i(TAG, "Reglas cargadas: versión " + activeRuleSet.getVersion());
         } catch (IOException loadError) {
-            Log.e(TAG, "No se han podido cargar las reglas del AdBlock", loadError);
+            Log.e(TAG, "No se han podido cargar las reglas", loadError);
         }
     }
 
@@ -147,11 +145,11 @@ public class AdBlockRulesRepository {
         if (parsedManifestUrl == null) throw new IOException("URL de manifest no válida: " + manifestUrl);
 
         String remoteManifestJson = downloadAsString(parsedManifestUrl);
-        AdBlockManifest remoteManifest = gson.fromJson(remoteManifestJson, AdBlockManifest.class);
+        RulesManifest remoteManifest = gson.fromJson(remoteManifestJson, RulesManifest.class);
         if (remoteManifest == null || remoteManifest.files == null) throw new IOException("Manifest remoto vacío");
         if (remoteManifest.minAppVersionCode > appVersionCode) return UpdateResult.INCOMPATIBLE_APP_VERSION;
 
-        AdBlockManifest localManifest = readManifest(activeDirectory);
+        RulesManifest localManifest = readManifest(activeDirectory);
         int localVersion = localManifest == null ? 0 : localManifest.version;
         boolean newerVersionAvailable = remoteManifest.version > localVersion;
         if (!newerVersionAvailable && !hasStaleUnversionedLists(localManifest)) {
@@ -162,7 +160,7 @@ public class AdBlockRulesRepository {
         try {
             downloadRuleFiles(parsedManifestUrl, remoteManifest.files, stagingDirectory);
             writeString(new File(stagingDirectory, MANIFEST_FILE_NAME), remoteManifestJson);
-            AdBlockRuleSet stagedRuleSet = parseRuleSetFromDirectory(stagingDirectory);
+            RuleSet stagedRuleSet = parseRuleSetFromDirectory(stagingDirectory);
             activateDirectory(stagingDirectory);
             publishRuleSet(stagedRuleSet);
             return UpdateResult.UPDATED;
@@ -177,14 +175,14 @@ public class AdBlockRulesRepository {
     private void installBundledRulesIfNewer() throws IOException {
         AssetManager assets = applicationContext.getAssets();
         String bundledManifestJson = readAssetAsString(assets, ASSETS_DIRECTORY + "/" + MANIFEST_FILE_NAME);
-        AdBlockManifest bundledManifest = gson.fromJson(bundledManifestJson, AdBlockManifest.class);
-        AdBlockManifest activeManifest = readManifest(activeDirectory);
+        RulesManifest bundledManifest = gson.fromJson(bundledManifestJson, RulesManifest.class);
+        RulesManifest activeManifest = readManifest(activeDirectory);
         if (activeManifest != null && activeManifest.version >= bundledManifest.version) return;
 
         File stagingDirectory = new File(rootDirectory, "bundled-" + System.currentTimeMillis());
         try {
             createDirectory(stagingDirectory);
-            for (AdBlockManifest.RuleFile ruleFile : bundledManifest.files) {
+            for (RulesManifest.RuleFile ruleFile : bundledManifest.files) {
                 copyAssetIfPresent(assets, ASSETS_DIRECTORY + "/" + ruleFile.name, new File(stagingDirectory, ruleFile.name));
             }
             writeString(new File(stagingDirectory, MANIFEST_FILE_NAME), bundledManifestJson);
@@ -195,48 +193,28 @@ public class AdBlockRulesRepository {
     }
 
     /**
-     * Lee todos los ficheros de un directorio de reglas y construye el conjunto en memoria.
+     * Lee los ficheros de un directorio de reglas y construye el conjunto en memoria.
      */
-    private AdBlockRuleSet parseRuleSetFromDirectory(File directory) throws IOException {
-        AdBlockManifest manifest = readManifest(directory);
-        if (manifest == null) return AdBlockRuleSet.createEmpty();
+    private RuleSet parseRuleSetFromDirectory(File directory) throws IOException {
+        RulesManifest manifest = readManifest(directory);
+        if (manifest == null) return RuleSet.createEmpty();
 
-        FilterListParser parser = new FilterListParser();
-        StringBuilder cosmeticCss = new StringBuilder();
-        StringBuilder scriptletJavaScript = new StringBuilder();
         String innertubeRulesJson = "";
-
-        for (AdBlockManifest.RuleFile ruleFile : manifest.files) {
+        for (RulesManifest.RuleFile ruleFile : manifest.files) {
             File localFile = new File(directory, ruleFile.name);
             if (!localFile.exists()) continue;
-
-            if (AdBlockManifest.TYPE_NETWORK.equals(ruleFile.type)) {
-                try (Reader fileReader = new FileReader(localFile)) {
-                    parser.parse(fileReader, ruleFile.domainRulesOnly);
-                }
-            } else if (AdBlockManifest.TYPE_COSMETIC.equals(ruleFile.type)) {
-                cosmeticCss.append(readFileAsString(localFile)).append('\n');
-            } else if (AdBlockManifest.TYPE_INNERTUBE.equals(ruleFile.type)) {
-                innertubeRulesJson = readFileAsString(localFile);
-            } else if (AdBlockManifest.TYPE_SCRIPTLET.equals(ruleFile.type)) {
-                scriptletJavaScript.append(readFileAsString(localFile)).append('\n');
-            }
+            if (RulesManifest.TYPE_INNERTUBE.equals(ruleFile.type)) innertubeRulesJson = readFileAsString(localFile);
         }
-
-        for (String selector : parser.getCosmeticSelectors()) {
-            cosmeticCss.append(selector).append("{display:none!important;}\n");
-        }
-        return new AdBlockRuleSet(manifest.version, parser.buildEngine(),
-                cosmeticCss.toString(), scriptletJavaScript.toString(), innertubeRulesJson);
+        return new RuleSet(manifest.version, innertubeRulesJson);
     }
 
     /**
      * Las listas sin hash (de terceros) se consideran caducadas si su copia local es antigua.
      */
-    private boolean hasStaleUnversionedLists(AdBlockManifest localManifest) {
+    private boolean hasStaleUnversionedLists(RulesManifest localManifest) {
         if (localManifest == null) return true;
         long now = System.currentTimeMillis();
-        for (AdBlockManifest.RuleFile ruleFile : localManifest.files) {
+        for (RulesManifest.RuleFile ruleFile : localManifest.files) {
             if (ruleFile.sha256 != null) continue;
             File localFile = new File(activeDirectory, ruleFile.name);
             if (!localFile.exists() || now - localFile.lastModified() > UNVERSIONED_LIST_MAX_AGE_MILLIS) return true;
@@ -244,10 +222,10 @@ public class AdBlockRulesRepository {
         return false;
     }
 
-    private void downloadRuleFiles(HttpUrl manifestUrl, List<AdBlockManifest.RuleFile> ruleFiles,
+    private void downloadRuleFiles(HttpUrl manifestUrl, List<RulesManifest.RuleFile> ruleFiles,
                                    File targetDirectory) throws IOException {
         createDirectory(targetDirectory);
-        for (AdBlockManifest.RuleFile ruleFile : ruleFiles) {
+        for (RulesManifest.RuleFile ruleFile : ruleFiles) {
             validateFileName(ruleFile.name);
             HttpUrl fileUrl = manifestUrl.resolve(ruleFile.url);
             if (fileUrl == null) throw new IOException("URL no válida para " + ruleFile.name);
@@ -286,10 +264,10 @@ public class AdBlockRulesRepository {
         deleteRecursively(previousDirectory);
     }
 
-    private AdBlockManifest readManifest(File directory) throws IOException {
+    private RulesManifest readManifest(File directory) throws IOException {
         File manifestFile = new File(directory, MANIFEST_FILE_NAME);
         if (!manifestFile.exists()) return null;
-        return gson.fromJson(readFileAsString(manifestFile), AdBlockManifest.class);
+        return gson.fromJson(readFileAsString(manifestFile), RulesManifest.class);
     }
 
     private String downloadAsString(HttpUrl url) throws IOException {

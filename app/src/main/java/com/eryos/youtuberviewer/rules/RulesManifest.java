@@ -1,4 +1,4 @@
-package com.eryos.youtuberviewer.adblock;
+package com.eryos.youtuberviewer.rules;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,11 +7,8 @@ import java.util.List;
  * Modelo del fichero {@code manifest.json} publicado en el repositorio de reglas.
  * Describe la versión del conjunto de reglas y los ficheros que lo componen.
  */
-public class AdBlockManifest {
+public class RulesManifest {
 
-    public static final String TYPE_NETWORK = "network";
-    public static final String TYPE_COSMETIC = "cosmetic";
-    public static final String TYPE_SCRIPTLET = "scriptlet";
     /** Reglas de interpretación de Innertube ({@code InnertubeRules}) en JSON. */
     public static final String TYPE_INNERTUBE = "innertube";
 
@@ -31,11 +28,9 @@ public class AdBlockManifest {
         public String name;
         /** URL absoluta o relativa a la URL del manifest. */
         public String url;
-        /** Hash SHA-256 en hexadecimal; null para listas de terceros que cambian sin versionado (EasyList). */
+        /** Hash SHA-256 en hexadecimal; null para ficheros de terceros sin versionado. */
         public String sha256;
-        /** network, cosmetic o scriptlet. */
+        /** Tipo de reglas; los tipos desconocidos se ignoran (compatibilidad hacia delante). */
         public String type;
-        /** Solo para type=network: cargar únicamente reglas de dominio completo. */
-        public boolean domainRulesOnly;
     }
 }

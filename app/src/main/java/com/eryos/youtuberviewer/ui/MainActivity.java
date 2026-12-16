@@ -54,6 +54,7 @@ public class MainActivity extends AppCompatActivity {
     private BottomNavigationView bottomNavigation;
     private AppPreferences preferences;
     private String currentTabTag = TAG_HOME;
+    private Boolean lastShortsHiddenSetting;
     private ActivityResultLauncher<Intent> loginLauncher;
 
     @Override
@@ -141,6 +142,9 @@ public class MainActivity extends AppCompatActivity {
      */
     private void applyShortsVisibility() {
         boolean shortsHidden = preferences.areShortsHidden();
+        // Si el ajuste ha cambiado, los feeds ya cargados se rehacen para quitar (o volver a mostrar) los Shorts
+        if (lastShortsHiddenSetting != null && lastShortsHiddenSetting != shortsHidden) reloadAllTabs();
+        lastShortsHiddenSetting = shortsHidden;
         bottomNavigation.getMenu().findItem(R.id.nav_shorts).setVisible(!shortsHidden);
         if (shortsHidden && TAG_SHORTS.equals(currentTabTag)) {
             bottomNavigation.setSelectedItemId(R.id.nav_home);

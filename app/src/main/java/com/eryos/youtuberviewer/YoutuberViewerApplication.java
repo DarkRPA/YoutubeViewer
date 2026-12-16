@@ -2,7 +2,7 @@ package com.eryos.youtuberviewer;
 
 import android.app.Application;
 
-import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
 import com.eryos.youtuberviewer.updates.UpdateScheduler;
 
 import java.util.concurrent.ExecutorService;
@@ -29,7 +29,7 @@ public class YoutuberViewerApplication extends Application {
     private class AdBlockRulesLoadTask implements Runnable {
         @Override
         public void run() {
-            AdBlockRulesRepository.getInstance(YoutuberViewerApplication.this).loadActiveRuleSet();
+            RemoteRulesRepository.getInstance(YoutuberViewerApplication.this).loadActiveRuleSet();
         }
     }
 }

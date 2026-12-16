@@ -36,11 +36,11 @@ public final class UpdateScheduler {
         WorkManager workManager = WorkManager.getInstance(context);
         PeriodicWorkRequest ytDlpRequest = new PeriodicWorkRequest.Builder(YtDlpUpdateWorker.class,
                 UPDATE_INTERVAL_HOURS, TimeUnit.HOURS).setConstraints(networkConstraints()).build();
-        PeriodicWorkRequest adBlockRequest = new PeriodicWorkRequest.Builder(AdBlockRulesUpdateWorker.class,
+        PeriodicWorkRequest rulesRequest = new PeriodicWorkRequest.Builder(RemoteRulesUpdateWorker.class,
                 UPDATE_INTERVAL_HOURS, TimeUnit.HOURS).setConstraints(networkConstraints()).build();
 
         workManager.enqueueUniquePeriodicWork(PERIODIC_YTDLP_WORK, ExistingPeriodicWorkPolicy.KEEP, ytDlpRequest);
-        workManager.enqueueUniquePeriodicWork(PERIODIC_ADBLOCK_WORK, ExistingPeriodicWorkPolicy.KEEP, adBlockRequest);
+        workManager.enqueueUniquePeriodicWork(PERIODIC_ADBLOCK_WORK, ExistingPeriodicWorkPolicy.KEEP, rulesRequest);
     }
 
     /**
@@ -51,11 +51,11 @@ public final class UpdateScheduler {
         WorkManager workManager = WorkManager.getInstance(context);
         OneTimeWorkRequest ytDlpRequest = new OneTimeWorkRequest.Builder(YtDlpUpdateWorker.class)
                 .setConstraints(networkConstraints()).addTag(MANUAL_UPDATE_TAG).build();
-        OneTimeWorkRequest adBlockRequest = new OneTimeWorkRequest.Builder(AdBlockRulesUpdateWorker.class)
+        OneTimeWorkRequest rulesRequest = new OneTimeWorkRequest.Builder(RemoteRulesUpdateWorker.class)
                 .setConstraints(networkConstraints()).addTag(MANUAL_UPDATE_TAG).build();
 
         workManager.enqueueUniqueWork(MANUAL_YTDLP_WORK, ExistingWorkPolicy.REPLACE, ytDlpRequest);
-        workManager.enqueueUniqueWork(MANUAL_ADBLOCK_WORK, ExistingWorkPolicy.REPLACE, adBlockRequest);
+        workManager.enqueueUniqueWork(MANUAL_ADBLOCK_WORK, ExistingWorkPolicy.REPLACE, rulesRequest);
     }
 
     private static Constraints networkConstraints() {

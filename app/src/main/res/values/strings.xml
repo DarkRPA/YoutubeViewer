@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">YoutuberViewer</string>
     <string name="menu_settings">Ajustes</string>
-    <string name="menu_download">Descargar vídeo</string>
     <string name="player_extracting">Obteniendo el stream de mayor calidad…</string>
     <string name="player_retry">Reintentar</string>
     <string name="player_open_in_webview">Abrir en YouTube</string>

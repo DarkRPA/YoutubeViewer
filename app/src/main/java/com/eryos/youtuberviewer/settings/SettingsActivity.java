@@ -15,9 +15,10 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 
 import com.eryos.youtuberviewer.R;
-import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
-import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.rules.RuleSet;
+import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
 import com.eryos.youtuberviewer.extractor.YtDlpRuntime;
+import com.eryos.youtuberviewer.innertube.InnertubeRules;
 import com.eryos.youtuberviewer.updates.UpdateScheduler;
 import com.eryos.youtuberviewer.updates.UpdateStatusStore;
 import com.google.android.material.appbar.MaterialToolbar;
@@ -89,9 +90,10 @@ public class SettingsActivity extends AppCompatActivity {
 
             Preference adBlockStatus = findPreference(KEY_ADBLOCK_STATUS);
             if (adBlockStatus != null) {
-                AdBlockRuleSet ruleSet = AdBlockRulesRepository.getInstance(requireContext()).getActiveRuleSet();
+                RuleSet ruleSet = RemoteRulesRepository.getInstance(requireContext()).getActiveRuleSet();
+                int filteredAdTypes = InnertubeRules.fromJson(ruleSet.getInnertubeRulesJson()).adKeys.size();
                 adBlockStatus.setSummary("Versión " + ruleSet.getVersion() + " · "
-                        + ruleSet.getNetworkEngine().getBlockingRuleCount() + " reglas de red\n"
+                        + filteredAdTypes + " tipos de anuncio filtrados\n"
                         + describeLastCheck(statusStore.getAdBlockResult(), statusStore.getAdBlockCheckedAt()));
             }
 
