@@ -20,13 +20,16 @@ desactivable en Ajustes.
 - En el sandbox de Claude Code hay que pasar el proxy a la JVM (`-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=3128`
   + usuario/contraseña de `CLOUDSDK_PROXY_*` y `-Djdk.http.auth.tunneling.disabledSchemes=`) vía `GRADLE_OPTS`.
 - Comandos: `gradle :app:testDebugUnitTest`, `gradle :app:assembleDebug`.
+- Variables extra necesarias en el sandbox: `-Djava.io.tmpdir=$TMPDIR` en GRADLE_OPTS y
+  `ANDROID_USER_HOME=.android-user` (keystore debug; ignorado por git).
+- APKs por ABI (splits): `app-arm64-v8a-debug.apk` ≈ 65 MB, `app-x86_64-debug.apk` ≈ 68 MB.
 - Falta el `gradle-wrapper.jar`: generar con `gradle wrapper` cuando se quiera `./gradlew`.
 
 ## Fases
 1. Esqueleto — HECHO
 2. AdBlock — HECHO
 3. yt-dlp + runtime JS — HECHO
-4. Reproductor nativo — pendiente
+4. Reproductor nativo — HECHO
 5. SponsorBlock — pendiente
 6. Descargas — pendiente
 7. Actualizaciones + Ajustes — pendiente
@@ -65,3 +68,17 @@ desactivable en Ajustes.
   (`HardwareCodecSupport`), mayor bitrate; excluye HDR; audio pista original sin DRC y mayor abr.
 - `settings/AppPreferences`: claves y valores por defecto de todos los ajustes.
 - Tests: `BestBitrateFormatSelectorTest` (6, pasan).
+
+### Fase 4 — Reproductor nativo
+- `VideoNavigationInterceptor`: si `native_player_enabled`, abre `NativePlayerActivity` para /watch y youtu.be
+  (los Shorts se quedan en el WebView). Detección en `shouldOverrideUrlLoading` (cargas completas) y en
+  `doUpdateVisitedHistory` (navegación SPA con pushState); después pausa vídeos y hace `goBack()`.
+- `NativePlayerActivity`: extracción en hilo de fondo → `BestBitrateFormatSelector` → `StreamMediaSourceFactory`
+  (Progressive vídeo + audio con `MergingMediaSource`, cabeceras de yt-dlp). Reintenta una vez con extracción
+  nueva ante error HTTP (URL caducada). Panel de error con "Reintentar" y "Ver en la web"
+  (`MainBrowserActivity.createWebViewPlaybackIntent` → bypass del interceptor para ese vídeo).
+  Botón (i) muestra superposición con formato/códec/bitrate elegidos.
+- Sin pre-extracción al tocar miniaturas (se descartó: lanzaría procesos Python al hacer scroll). La caché
+  sí evita re-extraer un vídeo ya visto.
+- Riesgo pendiente de verificar en dispositivo: peticiones de rango abiertas a googlevideo (yt-dlp usa chunks
+  de 10 MB); si hay cortes, implementar un DataSource por chunks.

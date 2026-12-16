@@ -1,6 +1,7 @@
 package com.eryos.youtuberviewer.browser;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -25,7 +26,10 @@ import com.eryos.youtuberviewer.adblock.CosmeticScriptInjector;
  */
 public class MainBrowserActivity extends AppCompatActivity {
 
+    private static final String EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID = "webview_playback_video_id";
+
     private WebView youtubeWebView;
+    private VideoNavigationInterceptor videoNavigationInterceptor;
     private YoutubeChromeClient chromeClient;
     private AdBlockRulesRepository adBlockRulesRepository;
     private final CosmeticScriptInjector cosmeticScriptInjector = new CosmeticScriptInjector();
@@ -39,6 +43,7 @@ public class MainBrowserActivity extends AppCompatActivity {
         FrameLayout fullscreenContainer = findViewById(R.id.fullscreen_video_container);
         chromeClient = new YoutubeChromeClient(this, fullscreenContainer);
         adBlockRulesRepository = AdBlockRulesRepository.getInstance(this);
+        videoNavigationInterceptor = new VideoNavigationInterceptor(this);
 
         configureWebView();
         cosmeticScriptInjector.installIfChanged(youtubeWebView, adBlockRulesRepository.getActiveRuleSet());
@@ -55,7 +60,22 @@ public class MainBrowserActivity extends AppCompatActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        youtubeWebView.loadUrl(resolveInitialUrl(intent));
+        boolean hasUrlToOpen = intent.getData() != null || intent.hasExtra(EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID);
+        if (hasUrlToOpen) youtubeWebView.loadUrl(resolveInitialUrl(intent));
+    }
+
+    /**
+     * Crea el intent para reproducir un vídeo dentro del WebView, saltándose el reproductor nativo
+     * (se usa como alternativa cuando el reproductor nativo falla).
+     * @param context Contexto de origen
+     * @param videoId Identificador del vídeo
+     * @return Intent hacia esta actividad
+     */
+    public static Intent createWebViewPlaybackIntent(Context context, String videoId) {
+        Intent intent = new Intent(context, MainBrowserActivity.class);
+        intent.putExtra(EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID, videoId);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return intent;
     }
 
     @Override
@@ -106,7 +126,8 @@ public class MainBrowserActivity extends AppCompatActivity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(youtubeWebView, true);
 
-        youtubeWebView.setWebViewClient(new YoutubeWebViewClient(this, adBlockRulesRepository, cosmeticScriptInjector));
+        youtubeWebView.setWebViewClient(new YoutubeWebViewClient(this, adBlockRulesRepository,
+                cosmeticScriptInjector, videoNavigationInterceptor));
         youtubeWebView.setWebChromeClient(chromeClient);
     }
 
@@ -139,6 +160,12 @@ public class MainBrowserActivity extends AppCompatActivity {
      */
     private String resolveInitialUrl(Intent intent) {
         if (intent == null) return YoutubeUrls.MOBILE_HOME_URL;
+        String webViewPlaybackVideoId = intent.getStringExtra(EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID);
+        if (webViewPlaybackVideoId != null) {
+            intent.removeExtra(EXTRA_WEBVIEW_PLAYBACK_VIDEO_ID);
+            videoNavigationInterceptor.bypassNextInterceptionFor(webViewPlaybackVideoId);
+            return YoutubeUrls.buildMobileWatchUrl(webViewPlaybackVideoId);
+        }
         Uri sharedUrl = intent.getData();
         if (sharedUrl == null || !YoutubeUrls.isInternalUrl(sharedUrl)) return YoutubeUrls.MOBILE_HOME_URL;
         return sharedUrl.toString();

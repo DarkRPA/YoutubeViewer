@@ -66,4 +66,12 @@ public final class YoutubeUrls {
     public static String buildWatchUrl(String videoId) {
         return "https://www.youtube.com/watch?v=" + videoId;
     }
+
+    /**
+     * @param videoId Identificador del vídeo
+     * @return URL de reproducción en la web móvil (la que se muestra en el WebView)
+     */
+    public static String buildMobileWatchUrl(String videoId) {
+        return "https://m.youtube.com/watch?v=" + videoId;
+    }
 }

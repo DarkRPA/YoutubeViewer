@@ -12,10 +12,16 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+    }
 
-        ndk {
-            // arm64 para dispositivos reales, x86_64 para el emulador
-            abiFilters += listOf("arm64-v8a", "x86_64")
+    splits {
+        abi {
+            // Un APK por arquitectura: arm64 para dispositivos reales, x86_64 para el emulador.
+            // Python + ffmpeg + QuickJS ocupan ~50 MB por ABI, un APK universal duplicaría el tamaño.
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
         }
     }
 

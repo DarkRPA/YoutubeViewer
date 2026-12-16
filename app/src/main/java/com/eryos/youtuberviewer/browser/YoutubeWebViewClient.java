@@ -22,28 +22,56 @@ import java.io.ByteArrayInputStream;
  */
 public class YoutubeWebViewClient extends WebViewClient {
 
+    private static final String PAUSE_ALL_VIDEOS_SCRIPT =
+            "(function(){var videos=document.querySelectorAll('video');"
+                    + "for(var index=0;index<videos.length;index++){videos[index].pause();}})();";
+
     private final Context context;
     private final AdBlockRulesRepository adBlockRulesRepository;
     private final CosmeticScriptInjector cosmeticScriptInjector;
+    private final VideoNavigationInterceptor videoNavigationInterceptor;
 
     /**
      * @param context Contexto usado para lanzar enlaces externos
      * @param adBlockRulesRepository Repositorio con las reglas activas
      * @param cosmeticScriptInjector Inyector del CSS/JS del AdBlock
+     * @param videoNavigationInterceptor Redirige los vídeos al reproductor nativo
      */
     public YoutubeWebViewClient(Context context, AdBlockRulesRepository adBlockRulesRepository,
-                                CosmeticScriptInjector cosmeticScriptInjector) {
+                                CosmeticScriptInjector cosmeticScriptInjector,
+                                VideoNavigationInterceptor videoNavigationInterceptor) {
         this.context = context;
         this.adBlockRulesRepository = adBlockRulesRepository;
         this.cosmeticScriptInjector = cosmeticScriptInjector;
+        this.videoNavigationInterceptor = videoNavigationInterceptor;
     }
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         Uri url = request.getUrl();
+        if (request.isForMainFrame() && videoNavigationInterceptor.openInNativePlayerIfVideo(url)) return true;
         if (YoutubeUrls.isInternalUrl(url)) return false;
         openInExternalBrowser(url);
         return true;
+    }
+
+    /**
+     * m.youtube.com es una aplicación de una sola página: al abrir un vídeo cambia la URL con
+     * history.pushState sin pasar por shouldOverrideUrlLoading. Este método sí se invoca, así que
+     * aquí se detecta la apertura del vídeo, se abre el reproductor nativo y se vuelve atrás.
+     */
+    @Override
+    public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+        super.doUpdateVisitedHistory(view, url, isReload);
+        if (url == null) return;
+        if (!videoNavigationInterceptor.openInNativePlayerIfVideo(Uri.parse(url))) return;
+
+        view.evaluateJavascript(PAUSE_ALL_VIDEOS_SCRIPT, null);
+        if (view.canGoBack()) {
+            view.goBack();
+        } else {
+            view.loadUrl(YoutubeUrls.MOBILE_HOME_URL);
+        }
     }
 
     /**
