@@ -1,0 +1,17 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/local.properties
+/captures
+*.iml
+.idea/
+.cxx/
+.externalNativeBuild/
+
+# Firmas
+*.jks
+*.keystore
+keystore.properties
+
+# Sistema
+.DS_Store

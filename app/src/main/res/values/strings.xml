@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YoutuberViewer</string>
+    <string name="menu_settings">Ajustes</string>
+    <string name="menu_download">Descargar vídeo</string>
+    <string name="menu_reload">Recargar</string>
+</resources>
