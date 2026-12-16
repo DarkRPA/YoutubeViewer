@@ -29,6 +29,11 @@
             app:key="hide_shorts"
             app:summary="Oculta la pestaña de Shorts y los elimina del inicio, suscripciones, búsquedas y recomendados"
             app:title="Desactivar Shorts por completo" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="game_sounds_enabled"
+            app:summary="Efectos de sonido del minijuego «Caza-anuncios»"
+            app:title="Sonidos del minijuego" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="SponsorBlock">

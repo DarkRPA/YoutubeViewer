@@ -16,6 +16,7 @@ import java.util.Set;
 public class AppPreferences {
 
     public static final String KEY_HIDE_SHORTS = "hide_shorts";
+    public static final String KEY_GAME_SOUNDS_ENABLED = "game_sounds_enabled";
     public static final String KEY_MAX_VIDEO_HEIGHT = "max_video_height";
     public static final String KEY_PREFERRED_CODEC = "preferred_codec";
     public static final String KEY_SHARE_SESSION_WITH_YTDLP = "share_session_with_ytdlp";
@@ -76,6 +77,13 @@ public class AppPreferences {
      */
     public boolean isSessionSharedWithYtDlp() {
         return preferences.getBoolean(KEY_SHARE_SESSION_WITH_YTDLP, true);
+    }
+
+    /**
+     * @return true si el minijuego debe reproducir efectos de sonido
+     */
+    public boolean areGameSoundsEnabled() {
+        return preferences.getBoolean(KEY_GAME_SOUNDS_ENABLED, true);
     }
 
     public boolean isSponsorBlockEnabled() {

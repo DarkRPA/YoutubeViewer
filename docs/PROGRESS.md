@@ -269,3 +269,18 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
    `shelfId/shelfTitle`, ignora sus continuaciones internas, y `FeedRow` los agrupa en una fila
    `TYPE_VIDEO_SHELF` (carrusel horizontal con título, `VideoShelfAdapter`, tarjetas de 280 dp). Tarjeta extraída a
    `VideoCardViewHolder` reutilizable. Tests añadidos.
+
+### v2-9 — Minijuego mejorado (HECHO)
+- `AdSmashGame` v2: velocidad creciente con el tiempo (+3 %/s) y los puntos (+1,2 %/punto), tope ×3,5, "Nivel"
+  visible; frecuencia de aparición proporcional. Tipos: NORMAL (1 pt), GOLDEN (5 pt), **VIRUS** (malo: tocarlo
+  quita 1 vida, dejarlo caer no penaliza; su probabilidad crece con la dificultad), **GLITCH** (malo: tocarlo activa
+  5 s de "modo errático", los anuncios caen en zigzag), **HEART** (+1 vida, máximo 3; solo aparece si faltan vidas).
+  Solo NORMAL/GOLDEN quitan vida al llegar al suelo. Sucesos (`consumeEvents`) para sonido/vibración. Pausa de
+  700 ms tras perder para no reiniciar sin querer.
+- `HighScoreTable`: top 5 en SharedPreferences `minigame/ad_smash_high_scores` (migra el récord antiguo). HUD con
+  récord y aviso "¡NUEVO RÉCORD!"; pantalla final con la tabla y la partida actual resaltada.
+- Sonidos: `tools/generate_game_sounds.py` sintetiza WAV originales en `res/raw` (pop, bonus, bad, glitch, life,
+  lose, over). `GameSoundPlayer` (SoundPool, USAGE_GAME); el pop sube de tono con el combo. Ajuste
+  `game_sounds_enabled`.
+- Efectos: temblor de pantalla y destello rojo al perder vida, VIRUS con borde parpadeante, GLITCH con vibración.
+- Tests: `AdSmashGameTest` (9, incluye la tabla de récords). Total 44 (43 + smoke test opcional).
