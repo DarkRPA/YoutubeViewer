@@ -1,0 +1,23 @@
+/* YoutuberViewer — ocultación cosmética de anuncios y promociones en m.youtube.com */
+ad-slot-renderer,
+ytm-promoted-sparkles-web-renderer,
+ytm-promoted-video-renderer,
+ytm-companion-ad-renderer,
+ytm-companion-slot,
+ytm-in-feed-ad-layout-renderer,
+ytm-display-ad-renderer,
+ytm-statement-banner-renderer,
+ytm-mealbar-promo-renderer,
+ytm-rich-item-renderer:has(ad-slot-renderer),
+ytm-item-section-renderer:has(ytm-promoted-sparkles-web-renderer),
+ytd-ad-slot-renderer,
+ytd-in-feed-ad-layout-renderer,
+ytd-promoted-sparkles-web-renderer,
+ytd-banner-promo-renderer,
+.ytp-ad-overlay-container,
+.ytp-ad-image-overlay,
+.ytp-ad-text-overlay,
+#masthead-ad,
+#player-ads {
+  display: none !important;
+}

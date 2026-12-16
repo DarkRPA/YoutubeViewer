@@ -10,15 +10,21 @@ SponsorBlock y descargas. AdBlock y yt-dlp se actualizan en tiempo de ejecución
 Plan completo: arquitectura híbrida (WebView para navegar + reproductor Media3 alimentado por yt-dlp),
 desactivable en Ajustes.
 
-## Entorno
-- Esta máquina NO tiene Android SDK ni Gradle instalados: el código no se ha podido compilar aquí.
-  Para compilar: instalar Android SDK (platform 36, build-tools), crear `local.properties` con `sdk.dir`,
-  generar el wrapper con `gradle wrapper --gradle-version 9.2.1` y ejecutar `./gradlew assembleDebug`.
-- JDK del sistema: 25. Gradle 9.2.1 lo soporta; AGP declarado: 8.13.0 (subir a 9.x si da problemas con Gradle 9).
+## Entorno de compilación (esta máquina)
+- AGP 8.7.3, Gradle 8.9, compileSdk/targetSdk 35, JDK 17 (el JDK 25 del sistema NO sirve para Gradle 8.9).
+- Se reutilizan herramientas ya instaladas en la máquina (solo lectura):
+  - SDK: `/home/eryos/Documentos/ChatGPT/Apk app camiones/.local/android-sdk` (referenciado en `local.properties`, no versionado)
+  - JDK 17: `/home/eryos/Documentos/ChatGPT/Apk app camiones/.local/jdk`
+  - Gradle 8.9: `.../conga-android/.gradle-user/wrapper/dists/gradle-8.9-bin/.../gradle-8.9/bin/gradle`
+- `GRADLE_USER_HOME=.gradle-user` dentro del proyecto (ignorado por git).
+- En el sandbox de Claude Code hay que pasar el proxy a la JVM (`-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=3128`
+  + usuario/contraseña de `CLOUDSDK_PROXY_*` y `-Djdk.http.auth.tunneling.disabledSchemes=`) vía `GRADLE_OPTS`.
+- Comandos: `gradle :app:testDebugUnitTest`, `gradle :app:assembleDebug`.
+- Falta el `gradle-wrapper.jar`: generar con `gradle wrapper` cuando se quiera `./gradlew`.
 
 ## Fases
 1. Esqueleto — HECHO
-2. AdBlock — pendiente
+2. AdBlock — HECHO
 3. yt-dlp + runtime JS — pendiente
 4. Reproductor nativo — pendiente
 5. SponsorBlock — pendiente
@@ -33,3 +39,17 @@ desactivable en Ajustes.
 - `YoutubeChromeClient`: pantalla completa de vídeo en el WebView.
 - `YoutubeWebViewClient`: mantiene YouTube/Google login dentro de la app, el resto al navegador externo.
 - `YoutubeUrls`: reconocimiento de URLs y extracción de videoId (/watch, /shorts, youtu.be).
+
+### Fase 2 — AdBlock
+- `adblock-rules/` es la fuente única de reglas: se empaqueta en el APK (tarea `bundleAdBlockRules` →
+  `assets/adblock`) y se publica en un repo GitHub para actualizaciones remotas. Ver `adblock-rules/README.md`.
+  Tras editar reglas: `python3 adblock-rules/update_manifest.py` (hashes + versión).
+- `FilterListParser` (subconjunto ABP) → `AdBlockEngine` (dominios en HashSet + patrones de URL, excepciones `@@`).
+  EasyList se carga en modo `domainRulesOnly` por rendimiento.
+- `AdBlockRulesRepository`: instala reglas del APK, carga en memoria, `updateFromRemote(manifestUrl, versionCode)`
+  descarga a directorio staging, verifica SHA-256 y activa por renombrado. Avisa a la UI con `RuleSetChangeListener`.
+- `CosmeticScriptInjector`: CSS cosmético + scriptlets (`youtube-scriptlets.js`: elimina `adPlacements/playerAds/adSlots`
+  de JSON.parse, fetch().json() y `ytInitialPlayerResponse`; respaldo que salta anuncios visibles) con
+  `addDocumentStartJavaScript` y reinyección en onPageStarted/Finished.
+- `YoutubeWebViewClient.shouldInterceptRequest` devuelve respuesta vacía para peticiones bloqueadas.
+- Tests: `AdBlockEngineTest` (7 tests, pasan).

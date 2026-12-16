@@ -16,6 +16,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 
 import com.eryos.youtuberviewer.R;
+import com.eryos.youtuberviewer.adblock.AdBlockRuleSet;
+import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
+import com.eryos.youtuberviewer.adblock.CosmeticScriptInjector;
 
 /**
  * Pantalla principal: muestra m.youtube.com dentro de un WebView configurado para la aplicación.
@@ -24,6 +27,8 @@ public class MainBrowserActivity extends AppCompatActivity {
 
     private WebView youtubeWebView;
     private YoutubeChromeClient chromeClient;
+    private AdBlockRulesRepository adBlockRulesRepository;
+    private final CosmeticScriptInjector cosmeticScriptInjector = new CosmeticScriptInjector();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,8 +38,10 @@ public class MainBrowserActivity extends AppCompatActivity {
         youtubeWebView = findViewById(R.id.youtube_web_view);
         FrameLayout fullscreenContainer = findViewById(R.id.fullscreen_video_container);
         chromeClient = new YoutubeChromeClient(this, fullscreenContainer);
+        adBlockRulesRepository = AdBlockRulesRepository.getInstance(this);
 
         configureWebView();
+        cosmeticScriptInjector.installIfChanged(youtubeWebView, adBlockRulesRepository.getActiveRuleSet());
         configureMenuButton();
         getOnBackPressedDispatcher().addCallback(this, new BrowserBackPressedCallback());
 
@@ -55,6 +62,19 @@ public class MainBrowserActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         youtubeWebView.saveState(outState);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        adBlockRulesRepository.setRuleSetChangeListener(new AdBlockRulesChangedListener());
+        applyRuleSetIfChanged(adBlockRulesRepository.getActiveRuleSet());
+    }
+
+    @Override
+    protected void onStop() {
+        adBlockRulesRepository.setRuleSetChangeListener(null);
+        super.onStop();
     }
 
     @Override
@@ -86,8 +106,18 @@ public class MainBrowserActivity extends AppCompatActivity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(youtubeWebView, true);
 
-        youtubeWebView.setWebViewClient(new YoutubeWebViewClient(this));
+        youtubeWebView.setWebViewClient(new YoutubeWebViewClient(this, adBlockRulesRepository, cosmeticScriptInjector));
         youtubeWebView.setWebChromeClient(chromeClient);
+    }
+
+    /**
+     * Instala el nuevo conjunto de reglas del AdBlock y recarga la página para que los scripts de
+     * inicio de documento se apliquen desde el principio.
+     * @param ruleSet Conjunto de reglas activo
+     */
+    private void applyRuleSetIfChanged(AdBlockRuleSet ruleSet) {
+        boolean installed = cosmeticScriptInjector.installIfChanged(youtubeWebView, ruleSet);
+        if (installed && youtubeWebView.getUrl() != null) youtubeWebView.reload();
     }
 
     /**
@@ -149,6 +179,13 @@ public class MainBrowserActivity extends AppCompatActivity {
         @Override
         public boolean onMenuItemClick(MenuItem item) {
             return handleMenuAction(item.getItemId());
+        }
+    }
+
+    private class AdBlockRulesChangedListener implements AdBlockRulesRepository.RuleSetChangeListener {
+        @Override
+        public void onRuleSetChanged(AdBlockRuleSet newRuleSet) {
+            applyRuleSetIfChanged(newRuleSet);
         }
     }
 

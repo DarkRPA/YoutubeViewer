@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace = "com.eryos.youtuberviewer"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.eryos.youtuberviewer"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
 
@@ -37,6 +37,20 @@ android {
             useLegacyPackaging = true
         }
     }
+}
+
+// Empaqueta la carpeta adblock-rules/ como assets/adblock (reglas iniciales y modo offline)
+val bundleAdBlockRules = tasks.register<Sync>("bundleAdBlockRules") {
+    from(rootProject.file("adblock-rules")) {
+        include("*.json", "*.txt", "*.css", "*.js")
+    }
+    into(layout.buildDirectory.dir("generated/adblockAssets/adblock"))
+}
+
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/adblockAssets"))
+
+tasks.named("preBuild") {
+    dependsOn(bundleAdBlockRules)
 }
 
 dependencies {

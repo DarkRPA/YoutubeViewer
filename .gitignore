@@ -15,3 +15,4 @@ keystore.properties
 
 # Sistema
 .DS_Store
+.gradle-user/
