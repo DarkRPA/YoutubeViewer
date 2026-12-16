@@ -11,6 +11,11 @@
   "lockupVideoContentTypes": [
     "LOCKUP_CONTENT_TYPE_VIDEO"
   ],
+  "shelfKeys": [
+    "richShelfRenderer",
+    "shelfRenderer",
+    "horizontalCardListRenderer"
+  ],
   "shortsKeys": [
     "shortsLockupViewModel",
     "reelItemRenderer"

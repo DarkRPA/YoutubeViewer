@@ -3,7 +3,6 @@ package com.eryos.youtuberviewer.player;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
@@ -18,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.view.WindowCompat;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
@@ -46,12 +46,14 @@ import com.eryos.youtuberviewer.sponsorblock.SegmentSkipController;
 import com.eryos.youtuberviewer.sponsorblock.SponsorBlockClient;
 import com.eryos.youtuberviewer.sponsorblock.SponsorSegment;
 import com.eryos.youtuberviewer.ui.BackgroundTask;
+import com.eryos.youtuberviewer.ui.SystemBarsInsetsApplier;
 import com.eryos.youtuberviewer.ui.VideoNavigator;
 import com.eryos.youtuberviewer.ui.feed.FeedAdapter;
 import com.eryos.youtuberviewer.ui.feed.VideoClickListener;
 import com.eryos.youtuberviewer.ui.game.LoadingGameOverlay;
 import com.eryos.youtuberviewer.ui.watch.CommentsPanelController;
 import com.eryos.youtuberviewer.ui.watch.DoubleTapSeekHandler;
+import com.eryos.youtuberviewer.ui.watch.OrientationLockReleaser;
 import com.eryos.youtuberviewer.ui.watch.WatchHeaderAdapter;
 import com.eryos.youtuberviewer.ui.watch.WatchLayoutController;
 
@@ -88,6 +90,7 @@ public class WatchActivity extends AppCompatActivity {
     private RecyclerView detailsList;
 
     private WatchLayoutController layoutController;
+    private OrientationLockReleaser orientationLock;
     private CommentsPanelController commentsController;
     private SegmentSkipController segmentSkipController;
     private WatchHeaderAdapter headerAdapter;
@@ -116,7 +119,10 @@ public class WatchActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_watch);
+        View watchRoot = findViewById(R.id.watch_root);
+        new SystemBarsInsetsApplier(watchRoot, watchRoot, watchRoot).installOn(watchRoot);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         videoId = getIntent().getStringExtra(EXTRA_VIDEO_ID);
@@ -132,6 +138,9 @@ public class WatchActivity extends AppCompatActivity {
 
         layoutController = new WatchLayoutController(this, (ConstraintLayout) findViewById(R.id.watch_root));
         layoutController.setLandscape(isLandscape(getResources().getConfiguration()));
+        orientationLock = new OrientationLockReleaser(this);
+        // El icono debe reflejar el estado real desde el principio (ver FullscreenButtonListener)
+        playerView.setFullscreenButtonState(layoutController.isLandscape());
         commentsController = new CommentsPanelController(this, findViewById(R.id.comments_panel));
         getOnBackPressedDispatcher().addCallback(this, new WatchBackPressedCallback());
 
@@ -152,6 +161,18 @@ public class WatchActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (player != null) outState.putLong(STATE_POSITION_MILLIS, player.getCurrentPosition());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        orientationLock.resumeListening();
+    }
+
+    @Override
+    protected void onPause() {
+        orientationLock.stopListening();
+        super.onPause();
     }
 
     @Override
@@ -307,11 +328,12 @@ public class WatchActivity extends AppCompatActivity {
         if (open) commentsController.onPanelOpened();
     }
 
-    private void toggleFullscreen() {
-        int orientation = layoutController.isLandscape()
-                ? ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
-        setRequestedOrientation(orientation);
+    /**
+     * Fuerza la orientación pedida por el usuario; se libera sola al girar el móvil a esa posición.
+     * @param landscape true para pantalla completa horizontal
+     */
+    private void requestOrientation(boolean landscape) {
+        orientationLock.lockTo(landscape);
     }
 
     private void downloadVideo() {
@@ -461,7 +483,11 @@ public class WatchActivity extends AppCompatActivity {
     private class FullscreenButtonListener implements PlayerView.FullscreenButtonClickListener {
         @Override
         public void onFullscreenButtonClick(boolean isFullScreen) {
-            toggleFullscreen();
+            // Media3 también llama aquí cuando el código actualiza el icono con setFullscreenButtonState()
+            // (por ejemplo al rotar). Si el estado ya coincide con la orientación actual no es una petición
+            // del usuario: responder pidiendo la orientación contraria provocaba un bucle infinito de giros.
+            if (isFullScreen == layoutController.isLandscape()) return;
+            requestOrientation(isFullScreen);
         }
     }
 
@@ -518,7 +544,7 @@ public class WatchActivity extends AppCompatActivity {
             if (layoutController.isCommentsOpen()) {
                 layoutController.setCommentsOpen(false);
             } else if (layoutController.isLandscape()) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                requestOrientation(false);
             } else {
                 finish();
             }

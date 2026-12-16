@@ -21,6 +21,10 @@ public class VideoItem {
     public boolean isLive;
     /** Solo Shorts: parámetros para pedir la secuencia de Shorts que empieza en este. */
     public String shortsSequenceParams;
+    /** Identificador de la estantería (carrusel) a la que pertenece el vídeo, o null si va suelto en el feed. */
+    public String shelfId;
+    /** Título de la estantería ("Últimas noticias"...), o null. */
+    public String shelfTitle;
 
     /**
      * @return Texto secundario de la tarjeta: "Canal · vistas · fecha", omitiendo las partes desconocidas

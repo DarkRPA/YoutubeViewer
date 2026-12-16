@@ -106,6 +106,27 @@ public class InnertubeParsersTest {
     }
 
     @Test
+    public void titledShelfVideosAreMarkedAndItsInnerContinuationIsNotThePageOne() {
+        String json = "{\"contents\":["
+                + "{\"richItemRenderer\":{\"content\":{\"videoRenderer\":{\"videoId\":\"solo1\",\"title\":{\"simpleText\":\"A\"}}}}},"
+                + "{\"richSectionRenderer\":{\"content\":{\"richShelfRenderer\":{"
+                + "\"title\":{\"runs\":[{\"text\":\"Últimas noticias\"}]},\"contents\":["
+                + "{\"richItemRenderer\":{\"content\":{\"videoRenderer\":{\"videoId\":\"news1\",\"title\":{\"simpleText\":\"N1\"}}}}},"
+                + "{\"richItemRenderer\":{\"content\":{\"videoRenderer\":{\"videoId\":\"news2\",\"title\":{\"simpleText\":\"N2\"}}}}},"
+                + "{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":{\"token\":\"SHELF\"}}}}"
+                + "]}}}},"
+                + "{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":{\"token\":\"PAGE\"}}}}"
+                + "]}";
+        FeedPage page = new RendererWalker(rules).extractFeedPage(JsonParser.parseString(json));
+
+        assertEquals(3, page.items.size());
+        assertEquals(null, page.items.get(0).shelfId);
+        assertEquals("Últimas noticias", page.items.get(1).shelfTitle);
+        assertEquals(page.items.get(1).shelfId, page.items.get(2).shelfId);
+        assertEquals("PAGE", page.continuationToken);
+    }
+
+    @Test
     public void rulesJsonOverridesOnlyGivenFields() {
         InnertubeRules overridden = InnertubeRules.fromJson("{\"lockupKeys\":[\"newLockupModel\"]}");
         assertEquals(1, overridden.lockupKeys.size());

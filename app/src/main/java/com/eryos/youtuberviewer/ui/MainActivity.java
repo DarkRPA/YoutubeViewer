@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.MenuItem;
+import android.view.View;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
@@ -17,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
@@ -60,8 +62,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Mismo comportamiento de borde a borde en todas las versiones (en Android 15+ es obligatorio)
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
         preferences = new AppPreferences(this);
+        View root = findViewById(R.id.main_root);
+        new SystemBarsInsetsApplier(findViewById(R.id.main_app_bar), findViewById(R.id.bottom_navigation), root)
+                .installOn(root);
 
         MaterialToolbar toolbar = findViewById(R.id.main_toolbar);
         toolbar.setOnMenuItemClickListener(new ToolbarMenuClickListener());

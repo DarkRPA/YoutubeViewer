@@ -1,11 +1,11 @@
 {
-  "version": 3,
+  "version": 4,
   "minAppVersionCode": 1,
   "files": [
     {
       "name": "innertube-rules.json",
       "url": "innertube-rules.json",
-      "sha256": "bcc4f26e0be14b98700f6107875d8054ba1ac85417a3f402a803fcc0a2a1faf8",
+      "sha256": "bc045ed92fe25fafc50888ca4bf575044b787dba9c7a4315afbb3cf41962707f",
       "type": "innertube"
     }
   ]

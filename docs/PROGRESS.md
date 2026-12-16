@@ -250,3 +250,22 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 - Pendiente del usuario: crear el repo público de reglas y cambiar `AppPreferences.DEFAULT_ADBLOCK_MANIFEST_URL`.
 - Ideas: respuestas a comentarios, página de canal, formato Premium HLS (616) con cuenta Premium, reproducción en
   segundo plano / PiP.
+
+### v2-8 — Correcciones tras prueba en dispositivo (HECHO)
+1. **Bucle infinito de rotación (crítico)**. Causa raíz (verificada en el bytecode de media3-ui 1.8.0):
+   `PlayerView.setFullscreenButtonState()` → `PlayerControlView.updateIsFullscreen()` → notifica a
+   `FullscreenButtonClickListener` como si fuera un clic. Se llamaba en cada `onConfigurationChanged` y el listener
+   pedía la orientación contraria → nueva rotación → bucle. Arreglo: el listener ignora estados que ya coinciden con
+   la orientación actual y usa el parámetro recibido; el icono se sincroniza en `onCreate`.
+   `OrientationLockReleaser` (OrientationEventListener) libera el bloqueo de orientación forzado en cuanto el móvil
+   se gira físicamente a esa posición (antes quedaba bloqueado para siempre). Test añadido.
+2. **Barra inferior mal colocada**: con targetSdk 35, Android 15 obliga a dibujar de borde a borde; la
+   BottomNavigationView tenía alto fijo de 80 dp y Material le metía dentro el relleno de la barra de gestos.
+   Ahora `activity_main` es LinearLayout (Coordinator + BottomNavigation wrap_content) y `ui/SystemBarsInsetsApplier`
+   aplica explícitamente los márgenes (arriba la AppBar, abajo la navegación, laterales la raíz) y consume el evento.
+   También en `WatchActivity` (el vídeo quedaba bajo la barra de estado).
+3. **Carrusel "Últimas noticias" inundando el feed**: el `richShelfRenderer` se aplanaba. `RendererWalker` ahora
+   marca los vídeos de estanterías con título (`InnertubeRules.shelfKeys`, actualizable; manifest v4) con
+   `shelfId/shelfTitle`, ignora sus continuaciones internas, y `FeedRow` los agrupa en una fila
+   `TYPE_VIDEO_SHELF` (carrusel horizontal con título, `VideoShelfAdapter`, tarjetas de 280 dp). Tarjeta extraída a
+   `VideoCardViewHolder` reutilizable. Tests añadidos.

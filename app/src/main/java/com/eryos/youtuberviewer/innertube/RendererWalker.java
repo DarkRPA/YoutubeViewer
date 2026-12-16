@@ -28,6 +28,8 @@ public class RendererWalker {
     private final Set<String> videoRendererKeys;
     private final Set<String> lockupKeys;
     private final Set<String> shortsKeys;
+    private final Set<String> shelfKeys;
+    private int shelfCounter;
     private final Set<String> adKeys;
     private final Set<String> skippedSubtreeKeys;
 
@@ -36,6 +38,7 @@ public class RendererWalker {
         this.videoRendererKeys = rules.videoRendererKeySet();
         this.lockupKeys = rules.lockupKeySet();
         this.shortsKeys = rules.shortsKeySet();
+        this.shelfKeys = rules.shelfKeySet();
         this.adKeys = rules.adKeySet();
         this.skippedSubtreeKeys = rules.skippedSubtreeKeySet();
     }
@@ -46,15 +49,28 @@ public class RendererWalker {
      */
     public FeedPage extractFeedPage(JsonElement root) {
         FeedPage page = new FeedPage();
-        visit(root, page, new HashSet<String>());
+        visit(root, page, new HashSet<String>(), null);
         return page;
     }
 
-    private void visit(JsonElement node, FeedPage page, Set<String> seenVideoIds) {
+    /**
+     * Estantería en la que se está dentro durante el recorrido.
+     */
+    private static class ShelfContext {
+        final String id;
+        final String title;
+
+        ShelfContext(String id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    private void visit(JsonElement node, FeedPage page, Set<String> seenVideoIds, ShelfContext shelf) {
         if (node == null || node.isJsonNull() || node.isJsonPrimitive()) return;
 
         if (node.isJsonArray()) {
-            for (JsonElement child : node.getAsJsonArray()) visit(child, page, seenVideoIds);
+            for (JsonElement child : node.getAsJsonArray()) visit(child, page, seenVideoIds, shelf);
             return;
         }
 
@@ -65,23 +81,32 @@ public class RendererWalker {
             if (adKeys.contains(key) || skippedSubtreeKeys.contains(key)) continue;
 
             if (videoRendererKeys.contains(key)) {
-                addIfNew(videoItemParser.parseClassicVideoRenderer(value), page, seenVideoIds);
+                addIfNew(videoItemParser.parseClassicVideoRenderer(value), page, seenVideoIds, shelf);
             } else if (lockupKeys.contains(key)) {
-                addIfNew(videoItemParser.parseLockupViewModel(value), page, seenVideoIds);
+                addIfNew(videoItemParser.parseLockupViewModel(value), page, seenVideoIds, shelf);
             } else if (shortsKeys.contains(key)) {
-                addIfNew(videoItemParser.parseShortsRenderer(value), page, seenVideoIds);
+                addIfNew(videoItemParser.parseShortsRenderer(value), page, seenVideoIds, shelf);
+            } else if (shelfKeys.contains(key)) {
+                shelfCounter++;
+                ShelfContext innerShelf = new ShelfContext("shelf-" + shelfCounter, JsonNavigator.textAt(value, "title"));
+                visit(value, page, seenVideoIds, innerShelf);
             } else if (CONTINUATION_ITEM_KEY.equals(key)) {
+                // Las continuaciones de dentro de una estantería no son la página siguiente del feed
                 String token = JsonNavigator.string(value, "continuationEndpoint", "continuationCommand", "token");
-                if (token != null) page.continuationToken = token;
+                if (token != null && shelf == null) page.continuationToken = token;
             } else {
-                visit(value, page, seenVideoIds);
+                visit(value, page, seenVideoIds, shelf);
             }
         }
     }
 
-    private void addIfNew(VideoItem item, FeedPage page, Set<String> seenVideoIds) {
+    private void addIfNew(VideoItem item, FeedPage page, Set<String> seenVideoIds, ShelfContext shelf) {
         if (item == null || seenVideoIds.contains(item.videoId)) return;
         seenVideoIds.add(item.videoId);
+        if (shelf != null) {
+            item.shelfId = shelf.id;
+            item.shelfTitle = shelf.title;
+        }
         page.items.add(item);
     }
 }

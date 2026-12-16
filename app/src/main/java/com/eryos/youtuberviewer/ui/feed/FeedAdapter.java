@@ -3,15 +3,12 @@ package com.eryos.youtuberviewer.ui.feed;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 
@@ -95,10 +92,13 @@ public class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (viewType == FeedRow.TYPE_SHORTS_SHELF) {
             return new ShortsShelfViewHolder(inflater.inflate(R.layout.item_shorts_shelf, parent, false));
         }
+        if (viewType == FeedRow.TYPE_VIDEO_SHELF) {
+            return new VideoShelfViewHolder(inflater.inflate(R.layout.item_video_shelf, parent, false));
+        }
         if (viewType == FeedRow.TYPE_LOADING_FOOTER) {
             return new LoadingFooterViewHolder(inflater.inflate(R.layout.item_loading_footer, parent, false));
         }
-        return new VideoCardViewHolder(inflater.inflate(R.layout.item_video_card, parent, false));
+        return new VideoCardViewHolder(inflater.inflate(R.layout.item_video_card, parent, false), clickListener);
     }
 
     @Override
@@ -107,65 +107,9 @@ public class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (holder instanceof VideoCardViewHolder) {
             ((VideoCardViewHolder) holder).bind(row.video);
         } else if (holder instanceof ShortsShelfViewHolder) {
-            ((ShortsShelfViewHolder) holder).bind(row.shorts);
-        }
-    }
-
-    /**
-     * Tarjeta de vídeo: miniatura 16:9 con duración, avatar del canal, título y metadatos.
-     */
-    class VideoCardViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
-        private final ImageView thumbnail;
-        private final TextView duration;
-        private final ImageView avatar;
-        private final TextView title;
-        private final TextView metadata;
-        private VideoItem boundVideo;
-
-        VideoCardViewHolder(View itemView) {
-            super(itemView);
-            thumbnail = itemView.findViewById(R.id.video_thumbnail);
-            duration = itemView.findViewById(R.id.video_duration);
-            avatar = itemView.findViewById(R.id.channel_avatar);
-            title = itemView.findViewById(R.id.video_title);
-            metadata = itemView.findViewById(R.id.video_metadata);
-            itemView.setOnClickListener(this);
-        }
-
-        void bind(VideoItem video) {
-            boundVideo = video;
-            title.setText(video.title);
-            metadata.setText(video.buildMetadataLine());
-            bindDurationBadge(video);
-
-            Glide.with(thumbnail).load(video.thumbnailUrl)
-                    .transition(DrawableTransitionOptions.withCrossFade())
-                    .into(thumbnail);
-            if (video.channelAvatarUrl != null) {
-                avatar.setVisibility(View.VISIBLE);
-                Glide.with(avatar).load(video.channelAvatarUrl).circleCrop().into(avatar);
-            } else {
-                avatar.setVisibility(View.GONE);
-            }
-        }
-
-        private void bindDurationBadge(VideoItem video) {
-            if (video.isLive) {
-                duration.setVisibility(View.VISIBLE);
-                duration.setText(R.string.feed_live);
-                duration.setBackgroundResource(R.drawable.bg_live_badge);
-            } else if (video.durationText != null) {
-                duration.setVisibility(View.VISIBLE);
-                duration.setText(video.durationText);
-                duration.setBackgroundResource(R.drawable.bg_duration_badge);
-            } else {
-                duration.setVisibility(View.GONE);
-            }
-        }
-
-        @Override
-        public void onClick(View view) {
-            if (boundVideo != null) clickListener.onVideoClicked(boundVideo);
+            ((ShortsShelfViewHolder) holder).bind(row.shelfItems);
+        } else if (holder instanceof VideoShelfViewHolder) {
+            ((VideoShelfViewHolder) holder).bind(row.shelfTitle, row.shelfItems);
         }
     }
 
@@ -186,6 +130,29 @@ public class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         void bind(List<VideoItem> shorts) {
             shelfAdapter.setShorts(shorts);
+            shelfList.scrollToPosition(0);
+        }
+    }
+
+    /**
+     * Carrusel horizontal de una estantería con título ("Últimas noticias", "Para ti"...).
+     */
+    class VideoShelfViewHolder extends RecyclerView.ViewHolder {
+        private final TextView title;
+        private final RecyclerView shelfList;
+        private final VideoShelfAdapter shelfAdapter = new VideoShelfAdapter(clickListener);
+
+        VideoShelfViewHolder(View itemView) {
+            super(itemView);
+            title = itemView.findViewById(R.id.video_shelf_title);
+            shelfList = itemView.findViewById(R.id.video_shelf_list);
+            shelfList.setAdapter(shelfAdapter);
+        }
+
+        void bind(String shelfTitle, List<VideoItem> videos) {
+            title.setText(shelfTitle);
+            title.setVisibility(shelfTitle == null ? View.GONE : View.VISIBLE);
+            shelfAdapter.setVideos(videos);
             shelfList.scrollToPosition(0);
         }
     }

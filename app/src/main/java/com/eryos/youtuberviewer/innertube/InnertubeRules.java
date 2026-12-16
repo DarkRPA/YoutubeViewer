@@ -26,6 +26,12 @@ public class InnertubeRules {
     /** Tipos de contenido de lockup que son vídeos reproducibles. */
     public List<String> lockupVideoContentTypes = Arrays.asList("LOCKUP_CONTENT_TYPE_VIDEO");
 
+    /**
+     * Estanterías con título ("Últimas noticias", "Para ti"...): sus vídeos se agrupan en un carrusel
+     * horizontal en lugar de mezclarse uno a uno en el feed.
+     */
+    public List<String> shelfKeys = Arrays.asList("richShelfRenderer", "shelfRenderer", "horizontalCardListRenderer");
+
     /** Renderers de Shorts. */
     public List<String> shortsKeys = Arrays.asList("shortsLockupViewModel", "reelItemRenderer");
 
@@ -61,6 +67,10 @@ public class InnertubeRules {
 
     Set<String> lockupKeySet() {
         return new HashSet<>(lockupKeys);
+    }
+
+    Set<String> shelfKeySet() {
+        return new HashSet<>(shelfKeys);
     }
 
     Set<String> shortsKeySet() {
