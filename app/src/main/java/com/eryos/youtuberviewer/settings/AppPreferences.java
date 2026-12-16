@@ -17,6 +17,7 @@ public class AppPreferences {
 
     public static final String KEY_HIDE_SHORTS = "hide_shorts";
     public static final String KEY_GAME_SOUNDS_ENABLED = "game_sounds_enabled";
+    public static final String KEY_CONNECTION_MODE = "connection_mode";
     public static final String KEY_MAX_VIDEO_HEIGHT = "max_video_height";
     public static final String KEY_PREFERRED_CODEC = "preferred_codec";
     public static final String KEY_SHARE_SESSION_WITH_YTDLP = "share_session_with_ytdlp";
@@ -77,6 +78,13 @@ public class AppPreferences {
      */
     public boolean isSessionSharedWithYtDlp() {
         return preferences.getBoolean(KEY_SHARE_SESSION_WITH_YTDLP, true);
+    }
+
+    /**
+     * @return Modo conexión lenta: "off", "auto" (según la velocidad de la red) o "always"
+     */
+    public String getConnectionMode() {
+        return preferences.getString(KEY_CONNECTION_MODE, "auto");
     }
 
     /**

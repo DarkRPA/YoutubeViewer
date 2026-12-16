@@ -80,4 +80,10 @@
     <string name="downloads_delete_message">Se eliminará «%1$s» del dispositivo.</string>
     <string name="downloads_delete">Borrar</string>
     <string name="downloads_delete_failed">No se ha podido borrar el fichero</string>
+    <string name="quality_button">Calidad</string>
+    <string name="quality_title">Calidad (ahora %1$dp)</string>
+    <string name="quality_automatic">Automática (hasta %1$dp)</string>
+    <string name="quality_resolution">%1$dp</string>
+    <string name="quality_not_ready">La calidad podrá elegirse cuando el vídeo esté cargado</string>
+    <string name="quality_auto_reduced">Conexión lenta: calidad reducida a %1$dp</string>
 </resources>

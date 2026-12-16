@@ -81,6 +81,12 @@
                 android:src="@drawable/ic_comments" />
 
             <ImageButton
+                android:id="@+id/player_quality_button"
+                style="@style/YoutuberViewer.PlayerIconButton"
+                android:contentDescription="@string/quality_button"
+                android:src="@drawable/ic_tune" />
+
+            <ImageButton
                 android:id="@+id/player_info_button"
                 style="@style/YoutuberViewer.PlayerIconButton"
                 android:contentDescription="@string/player_stream_info"

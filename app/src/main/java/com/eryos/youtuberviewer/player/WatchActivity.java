@@ -2,6 +2,7 @@ package com.eryos.youtuberviewer.player;
 
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -30,8 +31,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.browser.YoutubeUrls;
 import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
-import com.eryos.youtuberviewer.extractor.BestBitrateFormatSelector;
-import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
 import com.eryos.youtuberviewer.extractor.SelectedStreams;
 import com.eryos.youtuberviewer.extractor.StreamInfo;
 import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
@@ -42,7 +41,6 @@ import com.eryos.youtuberviewer.innertube.model.WatchPage;
 import com.eryos.youtuberviewer.ryd.ReturnYouTubeDislikeClient;
 import com.eryos.youtuberviewer.ryd.VideoVotes;
 import com.eryos.youtuberviewer.settings.AppPreferences;
-import com.eryos.youtuberviewer.sponsorblock.SegmentSkipController;
 import com.eryos.youtuberviewer.sponsorblock.SponsorBlockClient;
 import com.eryos.youtuberviewer.sponsorblock.SponsorSegment;
 import com.eryos.youtuberviewer.ui.BackgroundTask;
@@ -56,6 +54,7 @@ import com.eryos.youtuberviewer.ui.watch.DoubleTapSeekHandler;
 import com.eryos.youtuberviewer.ui.watch.OrientationLockReleaser;
 import com.eryos.youtuberviewer.ui.watch.WatchHeaderAdapter;
 import com.eryos.youtuberviewer.ui.watch.WatchLayoutController;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +78,9 @@ public class WatchActivity extends AppCompatActivity {
     private YtDlpStreamExtractor streamExtractor;
     private YoutubeRepository repository;
 
+    private PlaybackSession session;
     private ExoPlayer player;
+    private final PlaybackErrorListener playbackErrorListener = new PlaybackErrorListener();
     private PlayerView playerView;
     private View topBar;
     private TextView playerTitle;
@@ -92,7 +93,6 @@ public class WatchActivity extends AppCompatActivity {
     private WatchLayoutController layoutController;
     private OrientationLockReleaser orientationLock;
     private CommentsPanelController commentsController;
-    private SegmentSkipController segmentSkipController;
     private WatchHeaderAdapter headerAdapter;
     private FeedAdapter relatedAdapter;
 
@@ -131,6 +131,8 @@ public class WatchActivity extends AppCompatActivity {
         preferences = new AppPreferences(this);
         streamExtractor = new YtDlpStreamExtractor(this);
         repository = YoutubeRepository.getInstance(this);
+        session = PlaybackSession.getInstance(this);
+        session.startNewVideo(videoId, knownTitle);
 
         bindViews(knownTitle);
         createPlayer();
@@ -185,11 +187,9 @@ public class WatchActivity extends AppCompatActivity {
     protected void onDestroy() {
         for (BackgroundTask<?> task : runningTasks) task.cancel();
         commentsController.cancel();
-        segmentSkipController.stop();
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        player.removeListener(playbackErrorListener);
+        playerView.setPlayer(null);
+        if (isFinishing()) session.close();
         super.onDestroy();
     }
 
@@ -207,20 +207,23 @@ public class WatchActivity extends AppCompatActivity {
         findViewById(R.id.player_back_button).setOnClickListener(new ClickAction(ClickAction.BACK));
         findViewById(R.id.player_comments_button).setOnClickListener(new ClickAction(ClickAction.TOGGLE_COMMENTS));
         findViewById(R.id.player_info_button).setOnClickListener(new ClickAction(ClickAction.STREAM_INFO));
+        findViewById(R.id.player_quality_button).setOnClickListener(new ClickAction(ClickAction.QUALITY));
         findViewById(R.id.player_retry_button).setOnClickListener(new ClickAction(ClickAction.RETRY));
         findViewById(R.id.player_external_button).setOnClickListener(new ClickAction(ClickAction.OPEN_EXTERNAL));
         findViewById(R.id.comments_close_button).setOnClickListener(new ClickAction(ClickAction.CLOSE_COMMENTS));
     }
 
+    /**
+     * Conecta la vista al reproductor de la sesión compartida.
+     */
     private void createPlayer() {
-        player = new ExoPlayer.Builder(this).build();
-        player.addListener(new PlaybackErrorListener());
+        player = session.getPlayer();
+        player.addListener(playbackErrorListener);
         playerView.setPlayer(player);
         playerView.setControllerVisibilityListener(new TopBarVisibilitySync());
         playerView.setFullscreenButtonClickListener(new FullscreenButtonListener());
         playerView.setOnTouchListener(new DoubleTapSeekHandler(this, playerView, player,
                 (TextView) findViewById(R.id.seek_indicator_back), (TextView) findViewById(R.id.seek_indicator_forward)));
-        segmentSkipController = new SegmentSkipController(this, player);
     }
 
     private void configureDetailsList(String knownTitle) {
@@ -248,20 +251,60 @@ public class WatchActivity extends AppCompatActivity {
         playerTitle.setText(streamInfo.title);
         headerAdapter.setTitle(streamInfo.title);
 
-        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(preferences.getMaxVideoHeight(),
-                HardwareCodecSupport.getPlayableCodecs(), preferences.getPreferredCodec());
-        SelectedStreams selectedStreams = selector.select(streamInfo);
+        // Se prepara ya (buffering) pero no se reproduce hasta cerrar el minijuego
+        SelectedStreams selectedStreams = session.playStreams(streamInfo, resumePositionMillis, false);
         if (selectedStreams == null) {
             showPlaybackError(getString(R.string.player_no_playable_format));
             return;
         }
         debugOverlay.setText(selectedStreams.describe());
-        player.setMediaSource(StreamMediaSourceFactory.create(selectedStreams));
-        player.prepare();
-        if (resumePositionMillis > 0) player.seekTo(resumePositionMillis);
-        // Se prepara ya (buffering) pero no se reproduce hasta cerrar el minijuego
-        player.setPlayWhenReady(false);
         loadingOverlay.markReady(new StartPlayback());
+    }
+
+    /**
+     * Menú de calidad: automática (según Ajustes y la conexión) o una resolución concreta.
+     */
+    private void showQualityDialog() {
+        StreamQualityController quality = session.getQualityController();
+        if (quality == null || quality.getStreamInfo() == null) {
+            Toast.makeText(this, R.string.quality_not_ready, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<Integer> resolutions = quality.getSelectableResolutions();
+        String[] labels = new String[resolutions.size() + 1];
+        int[] values = new int[resolutions.size() + 1];
+        labels[0] = getString(R.string.quality_automatic, NetworkQuality.automaticMaxResolution(this));
+        values[0] = StreamQualityController.AUTOMATIC;
+        int checkedIndex = 0;
+        for (int index = 0; index < resolutions.size(); index++) {
+            int resolution = resolutions.get(index);
+            labels[index + 1] = getString(R.string.quality_resolution, resolution);
+            values[index + 1] = resolution;
+            if (quality.getManualResolution() == resolution) checkedIndex = index + 1;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.quality_title, quality.getCurrentResolution()))
+                .setSingleChoiceItems(labels, checkedIndex, new QualityChosenListener(values))
+                .show();
+    }
+
+    private void applyQuality(int resolution) {
+        SelectedStreams selected = session.chooseResolution(resolution);
+        if (selected != null) debugOverlay.setText(selected.describe());
+    }
+
+    private class QualityChosenListener implements DialogInterface.OnClickListener {
+        private final int[] values;
+
+        QualityChosenListener(int[] values) {
+            this.values = values;
+        }
+
+        @Override
+        public void onClick(DialogInterface dialog, int which) {
+            applyQuality(values[which]);
+            dialog.dismiss();
+        }
     }
 
     private class StartPlayback implements Runnable {
@@ -311,7 +354,7 @@ public class WatchActivity extends AppCompatActivity {
     }
 
     private void applySponsorSegments(List<SponsorSegment> segments) {
-        segmentSkipController.start(segments);
+        session.setSponsorSegments(segments);
         long[] markerPositions = new long[segments.size()];
         boolean[] markerPlayed = new boolean[segments.size()];
         for (int index = 0; index < segments.size(); index++) {
@@ -575,6 +618,7 @@ public class WatchActivity extends AppCompatActivity {
         static final int RETRY = 3;
         static final int OPEN_EXTERNAL = 4;
         static final int CLOSE_COMMENTS = 5;
+        static final int QUALITY = 6;
         private final int action;
 
         ClickAction(int action) {
@@ -597,6 +641,8 @@ public class WatchActivity extends AppCompatActivity {
                 openExternally();
             } else if (action == CLOSE_COMMENTS) {
                 layoutController.setCommentsOpen(false);
+            } else if (action == QUALITY) {
+                showQualityDialog();
             }
         }
     }

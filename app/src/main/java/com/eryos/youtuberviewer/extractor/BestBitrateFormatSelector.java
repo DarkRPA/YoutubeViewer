@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Elige los streams de mayor calidad que el dispositivo puede reproducir.
@@ -73,6 +74,24 @@ public class BestBitrateFormatSelector {
             }
         }
         return best;
+    }
+
+    /**
+     * Resoluciones que el usuario puede elegir manualmente para este vídeo (sin aplicar el máximo
+     * configurado), de mayor a menor. Solo se incluyen las que este dispositivo puede reproducir.
+     * @param streamInfo Información del vídeo
+     * @return Resoluciones distintas (lado corto en píxeles)
+     */
+    public List<Integer> listSelectableResolutions(StreamInfo streamInfo) {
+        TreeSet<Integer> resolutions = new TreeSet<>(Collections.<Integer>reverseOrder());
+        for (StreamFormat format : streamInfo.getFormatsOrEmpty()) {
+            boolean playableVideoOnly = format.isVideoOnly() && format.isDirectHttps()
+                    && playableCodecs.contains(format.getVideoCodecFamily())
+                    && (format.dynamicRange == null || DYNAMIC_RANGE_SDR.equals(format.dynamicRange));
+            boolean playableHls = format.isHls() && !StreamFormat.NO_CODEC.equals(format.vcodec);
+            if ((playableVideoOnly || playableHls) && format.getResolution() > 0) resolutions.add(format.getResolution());
+        }
+        return new ArrayList<>(resolutions);
     }
 
     /**

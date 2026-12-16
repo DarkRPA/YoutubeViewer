@@ -296,3 +296,18 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
 - Cliente configurable remotamente: `fastPlayerClient` en `innertube-rules.json` (incluye `enabled` para
   desactivarlo) → `FastPlayerClientConfig`. Manifest de reglas v5.
 - Tests: `PlayerResponseConverterTest` (fixture real anonimizada `player_ios.json`), smoke test con la vía rápida.
+
+### v2-11 — Calidad manual y modo conexión lenta (HECHO)
+- `player/PlaybackSession` (singleton): reproductor de vídeos compartido (sobrevive a la pantalla; base del
+  mini-reproductor), `StreamQualityController`, bajada automática por cortes y SponsorBlock (`SegmentSkipController`
+  movido a la sesión). `WatchActivity` lo usa; de momento cierra la sesión al terminar.
+- `StreamQualityController` (puro, testeado): calidad automática hasta un máximo, elección manual
+  (`chooseResolution`), `downgradeAfterRebuffering` (solo en automática). `BestBitrateFormatSelector
+  .listSelectableResolutions`.
+- Botón de calidad (icono `ic_tune`) en la barra superior del reproductor → diálogo "Automática (hasta Xp)" +
+  resoluciones reproducibles; el cambio conserva posición y estado.
+- Modo conexión lenta (`connection_mode`: auto/always/off, por defecto auto): `ConnectionPolicy` (lenta si
+  Android estima < 5 Mbit/s de bajada) → calidad automática máx. 480p y `PlayerFactory` con búfer grande (30-120 s,
+  10 s para reanudar tras corte). `RebufferDetector`: 2 cortes en 60 s (sin contar los saltos del usuario) → baja
+  un escalón con aviso. También aplicado a Shorts (máx. 480p y búfer).
+- Tests: `StreamQualityControllerTest`, `RebufferDetectorTest`.

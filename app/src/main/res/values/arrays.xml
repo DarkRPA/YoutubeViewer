@@ -50,6 +50,17 @@
         <item>interaction</item>
     </string-array>
 
+    <string-array name="connection_mode_entries">
+        <item>Automático (se activa si la red es lenta)</item>
+        <item>Siempre activado (máx. 480p y más búfer)</item>
+        <item>Desactivado</item>
+    </string-array>
+    <string-array name="connection_mode_values">
+        <item>auto</item>
+        <item>always</item>
+        <item>off</item>
+    </string-array>
+
     <string-array name="update_channel_entries">
         <item>Estable</item>
         <item>Nightly (correcciones más rápidas)</item>

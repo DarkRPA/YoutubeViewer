@@ -29,6 +29,8 @@ import com.eryos.youtuberviewer.innertube.YoutubeRepository;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.innertube.model.WatchPage;
+import com.eryos.youtuberviewer.player.NetworkQuality;
+import com.eryos.youtuberviewer.player.PlayerFactory;
 import com.eryos.youtuberviewer.player.StreamMediaSourceFactory;
 import com.eryos.youtuberviewer.ryd.ReturnYouTubeDislikeClient;
 import com.eryos.youtuberviewer.ryd.VideoVotes;
@@ -100,7 +102,7 @@ public class ShortsPagerController {
         this.repository = YoutubeRepository.getInstance(context);
         this.preferences = new AppPreferences(context);
 
-        this.player = new ExoPlayer.Builder(context).build();
+        this.player = PlayerFactory.create(context, NetworkQuality.isSlowConnectionActive(context));
         player.setRepeatMode(Player.REPEAT_MODE_ONE);
         player.addListener(new FirstFrameListener());
 
@@ -196,7 +198,7 @@ public class ShortsPagerController {
     }
 
     private void play(ShortItemState state) {
-        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(preferences.getMaxVideoHeight(),
+        BestBitrateFormatSelector selector = new BestBitrateFormatSelector(NetworkQuality.automaticMaxResolution(context),
                 HardwareCodecSupport.getPlayableCodecs(), preferences.getPreferredCodec());
         SelectedStreams selectedStreams = selector.select(state.streamInfo);
         if (selectedStreams == null) {

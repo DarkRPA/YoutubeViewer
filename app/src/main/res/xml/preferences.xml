@@ -16,6 +16,13 @@
             app:key="preferred_codec"
             app:title="Códec preferido"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="auto"
+            app:entries="@array/connection_mode_entries"
+            app:entryValues="@array/connection_mode_values"
+            app:key="connection_mode"
+            app:title="Modo conexión lenta"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="share_session_with_ytdlp"
