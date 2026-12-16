@@ -25,6 +25,10 @@ import com.eryos.youtuberviewer.R;
  * </ul>
  * Se instala como {@link View.OnTouchListener} del {@link PlayerView}; los botones de los controles
  * siguen funcionando porque reciben el toque antes que la propia vista.
+ *
+ * Importante: {@code PlayerView.performClick()} ya alterna los controles por sí mismo. Por eso el único punto
+ * que alterna es {@link #toggleControls()} (que llama a {@code performClick()}); llamar además a
+ * {@code performClick()} en cada {@code ACTION_UP} los alternaba dos veces y no se podían ocultar.
  */
 @OptIn(markerClass = UnstableApi.class)
 public class DoubleTapSeekHandler implements View.OnTouchListener {
@@ -57,7 +61,6 @@ public class DoubleTapSeekHandler implements View.OnTouchListener {
     @Override
     public boolean onTouch(View view, MotionEvent event) {
         gestureDetector.onTouchEvent(event);
-        if (event.getAction() == MotionEvent.ACTION_UP) view.performClick();
         return true;
     }
 
@@ -106,12 +109,12 @@ public class DoubleTapSeekHandler implements View.OnTouchListener {
         forwardIndicator.animate().alpha(0f).setDuration(300).start();
     }
 
+    /**
+     * Muestra u oculta los controles. Se delega en {@code performClick()} del {@link PlayerView}, que los alterna
+     * y además notifica el clic a los servicios de accesibilidad.
+     */
     private void toggleControls() {
-        if (playerView.isControllerFullyVisible()) {
-            playerView.hideController();
-        } else {
-            playerView.showController();
-        }
+        playerView.performClick();
     }
 
     private class EndSeekingSession implements Runnable {

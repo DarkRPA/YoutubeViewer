@@ -356,3 +356,12 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   (etiquetas `WatchActivity` / `ShortsPager`).
 - Siguiente paso: pedir al usuario el log con el código HTTP; si es 403 en todos los vídeos, probar el manifiesto HLS
   del cliente IOS (no requiere PO token según yt-dlp) o fijar la familia de IP de ambas peticiones.
+
+### v2-16 — Toque en el reproductor no ocultaba los controles (HECHO)
+- Causa (verificada en el bytecode de media3-ui 1.8.0): `PlayerView.performClick()` llama a
+  `toggleControllerVisibility()`. `DoubleTapSeekHandler` llamaba a `performClick()` en cada `ACTION_UP` y además
+  alternaba en `onSingleTapConfirmed` → doble alternancia por toque (se ocultaban y volvían a mostrarse).
+- Arreglo: un único punto, `toggleControls()` → `playerView.performClick()` (alterna + accesibilidad); se quitó la
+  llamada en `ACTION_UP`. Afecta también al reproductor sin conexión.
+- Usuario informa (vía rápida): el error HTTP ocurre en el primer vídeo tras abrir la app y los siguientes funcionan;
+  la recuperación automática a yt-dlp lo cubre. Causa raíz aún sin datos (pendiente el código HTTP del log).
