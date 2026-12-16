@@ -323,3 +323,11 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   Se conecta en `onResume` y suelta el reproductor en `onPause` (lo toma la pantalla del vídeo).
 - Pausa automática: `YoutuberViewerApplication.BackgroundPlaybackPauser` (al no quedar pantallas visibles de la app),
   y al reproducir Shorts o vídeos descargados.
+
+### v2-13 — Más espacio para el minijuego (HECHO)
+- Al empezar una partida en la pantalla del vídeo (vertical), `WatchLayoutController.setGameExpanded(true)` cambia
+  la proporción del área del vídeo de `H,16:9` a `H,1:1` con transición; los detalles siguen debajo y desplazables.
+  Vuelve a 16:9 cuando se cierra la pantalla de carga (`LoadingGameOverlay.Listener.onOverlayClosed`: listo,
+  error, cambio de vídeo). En horizontal no cambia (ya ocupa toda la pantalla).
+- `AdSmashGameView.GameStartListener` avisa del inicio de partida.
+- Estado: 53 tests + smoke test opcional, lint 0 errores, 0 lambdas.

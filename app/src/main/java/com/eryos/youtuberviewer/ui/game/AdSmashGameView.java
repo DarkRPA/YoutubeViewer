@@ -66,6 +66,12 @@ public class AdSmashGameView extends View {
     private final int pink;
     private final float density;
 
+    /** Avisa cuando el jugador empieza una partida (para dar más espacio al juego). */
+    public interface GameStartListener {
+        void onGameStarted();
+    }
+
+    private GameStartListener gameStartListener;
     private long lastFrameAtMillis;
     private int lastRank = -1;
     private int bestScoreAtGameStart;
@@ -92,6 +98,10 @@ public class AdSmashGameView extends View {
      */
     public boolean isGameInProgress() {
         return game.getState() == AdSmashGame.State.PLAYING;
+    }
+
+    public void setGameStartListener(GameStartListener listener) {
+        this.gameStartListener = listener;
     }
 
     private void configurePaints() {
@@ -156,6 +166,7 @@ public class AdSmashGameView extends View {
         game.tap(event.getX(pointerIndex), event.getY(pointerIndex), getWidth(), getHeight());
         if (stateBeforeTap != AdSmashGame.State.PLAYING && game.getState() == AdSmashGame.State.PLAYING) {
             startNewGameTracking();
+            if (gameStartListener != null) gameStartListener.onGameStarted();
         }
         handleGameEvents();
         lastFrameAtMillis = SystemClock.uptimeMillis();

@@ -19,7 +19,17 @@ import com.eryos.youtuberviewer.R;
  */
 public class LoadingGameOverlay extends FrameLayout {
 
+    /** Cambios relevantes para quien contiene el overlay. */
+    public interface Listener {
+        /** El usuario ha empezado una partida. */
+        void onGameStarted();
+
+        /** El overlay se ha cerrado (contenido listo, error o cambio de vídeo). */
+        void onOverlayClosed();
+    }
+
     private final AdSmashGameView gameView;
+    private Listener listener;
     private final TextView statusText;
     private final View statusProgress;
     private final View continueButton;
@@ -37,6 +47,11 @@ public class LoadingGameOverlay extends FrameLayout {
         statusProgress = findViewById(R.id.loading_game_progress);
         continueButton = findViewById(R.id.loading_game_continue);
         continueButton.setOnClickListener(new ContinueClickListener());
+        gameView.setGameStartListener(new ForwardGameStart());
+    }
+
+    public void setListener(Listener listener) {
+        this.listener = listener;
     }
 
     /**
@@ -72,7 +87,10 @@ public class LoadingGameOverlay extends FrameLayout {
 
     /** Oculta el overlay sin acción (por ejemplo, si se muestra un error encima). */
     public void hide() {
+        animate().cancel();
         setVisibility(GONE);
+        setAlpha(1f);
+        if (listener != null) listener.onOverlayClosed();
     }
 
     private void dismiss(Runnable continueAction) {
@@ -90,7 +108,15 @@ public class LoadingGameOverlay extends FrameLayout {
         public void run() {
             setVisibility(GONE);
             setAlpha(1f);
+            if (listener != null) listener.onOverlayClosed();
             if (continueAction != null) continueAction.run();
+        }
+    }
+
+    private class ForwardGameStart implements AdSmashGameView.GameStartListener {
+        @Override
+        public void onGameStarted() {
+            if (listener != null) listener.onGameStarted();
         }
     }
 

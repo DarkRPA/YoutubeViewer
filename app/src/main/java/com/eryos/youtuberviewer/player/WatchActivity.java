@@ -143,6 +143,7 @@ public class WatchActivity extends AppCompatActivity {
         // El icono debe reflejar el estado real desde el principio (ver FullscreenButtonListener)
         playerView.setFullscreenButtonState(layoutController.isLandscape());
         commentsController = new CommentsPanelController(this, findViewById(R.id.comments_panel));
+        loadingOverlay.setListener(new GameAreaResizer());
         getOnBackPressedDispatcher().addCallback(this, new WatchBackPressedCallback());
 
         openVideo(videoId, knownTitle);
@@ -584,6 +585,21 @@ public class WatchActivity extends AppCompatActivity {
             } else {
                 topBar.animate().alpha(0f).setDuration(200).withEndAction(new HideViewAction(topBar)).start();
             }
+        }
+    }
+
+    /**
+     * Agranda el área del vídeo mientras se juega y la devuelve a 16:9 al cerrarse la pantalla de carga.
+     */
+    private class GameAreaResizer implements LoadingGameOverlay.Listener {
+        @Override
+        public void onGameStarted() {
+            layoutController.setGameExpanded(true);
+        }
+
+        @Override
+        public void onOverlayClosed() {
+            layoutController.setGameExpanded(false);
         }
     }
 
