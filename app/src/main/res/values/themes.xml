@@ -1,19 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Tema principal: Material 3 con acento morado, claro u oscuro según el sistema -->
     <style name="Theme.YoutuberViewer" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand_red</item>
-        <item name="android:statusBarColor">@color/surface_dark</item>
-        <item name="android:navigationBarColor">@color/surface_dark</item>
-        <item name="android:windowBackground">@color/surface_dark</item>
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/app_primary_container</item>
+        <item name="colorSecondary">@color/purple_secondary</item>
+        <item name="colorTertiary">@color/pink_accent</item>
+        <item name="colorSurface">@color/app_background</item>
+        <item name="colorOnSurface">@color/app_on_surface</item>
+        <item name="colorSurfaceVariant">@color/app_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/app_on_surface_variant</item>
+        <item name="colorSurfaceContainer">@color/app_surface_variant</item>
+        <item name="android:colorBackground">@color/app_background</item>
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:statusBarColor">@color/app_background</item>
+        <item name="android:navigationBarColor">@color/app_background</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowAnimationStyle">@style/YoutuberViewer.WindowAnimations</item>
     </style>
 
-    <style name="Theme.YoutuberViewer.Settings" parent="Theme.Material3.DayNight">
-        <item name="colorPrimary">@color/brand_red</item>
-    </style>
-
+    <!-- El reproductor siempre usa fondo oscuro para no deslumbrar -->
     <style name="Theme.YoutuberViewer.Player" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorSecondary">@color/purple_secondary</item>
+        <item name="colorSurface">@color/surface_dark</item>
+        <item name="colorOnSurface">@color/on_surface_dark</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant_dark</item>
+        <item name="colorSurfaceVariant">@color/surface_variant_dark</item>
+        <item name="android:colorBackground">@color/surface_dark</item>
+        <item name="android:windowBackground">@color/surface_dark</item>
         <item name="android:statusBarColor">@android:color/black</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@color/surface_dark</item>
+        <item name="android:windowAnimationStyle">@style/YoutuberViewer.WindowAnimations</item>
+    </style>
+
+    <style name="YoutuberViewer.WindowAnimations" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/slide_up_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/slide_down_fade_out</item>
+    </style>
+
+    <style name="TextAppearance.YoutuberViewer.VideoTitle" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="TextAppearance.YoutuberViewer.Meta" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="YoutuberViewer.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/app_primary_container</item>
     </style>
 </resources>

@@ -15,7 +15,7 @@ import java.util.Set;
  */
 public class AppPreferences {
 
-    public static final String KEY_NATIVE_PLAYER_ENABLED = "native_player_enabled";
+    public static final String KEY_HIDE_SHORTS = "hide_shorts";
     public static final String KEY_MAX_VIDEO_HEIGHT = "max_video_height";
     public static final String KEY_PREFERRED_CODEC = "preferred_codec";
     public static final String KEY_SHARE_SESSION_WITH_YTDLP = "share_session_with_ytdlp";
@@ -39,10 +39,10 @@ public class AppPreferences {
     }
 
     /**
-     * @return true si los vídeos deben abrirse en el reproductor nativo en lugar del WebView
+     * @return true si el usuario ha desactivado los Shorts por completo (ni pestaña ni recomendaciones)
      */
-    public boolean isNativePlayerEnabled() {
-        return preferences.getBoolean(KEY_NATIVE_PLAYER_ENABLED, true);
+    public boolean areShortsHidden() {
+        return preferences.getBoolean(KEY_HIDE_SHORTS, false);
     }
 
     /**

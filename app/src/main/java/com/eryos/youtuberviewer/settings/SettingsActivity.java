@@ -2,6 +2,7 @@ package com.eryos.youtuberviewer.settings;
 
 import android.os.Bundle;
 import android.text.format.DateUtils;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,6 +20,7 @@ import com.eryos.youtuberviewer.adblock.AdBlockRulesRepository;
 import com.eryos.youtuberviewer.extractor.YtDlpRuntime;
 import com.eryos.youtuberviewer.updates.UpdateScheduler;
 import com.eryos.youtuberviewer.updates.UpdateStatusStore;
+import com.google.android.material.appbar.MaterialToolbar;
 
 import java.util.List;
 
@@ -31,11 +33,19 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
-        setTitle(R.string.menu_settings);
+        MaterialToolbar toolbar = findViewById(R.id.settings_toolbar);
+        toolbar.setNavigationOnClickListener(new BackClickListener());
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
                     .replace(R.id.settings_container, new SettingsFragment())
                     .commit();
+        }
+    }
+
+    private class BackClickListener implements View.OnClickListener {
+        @Override
+        public void onClick(View view) {
+            finish();
         }
     }
 

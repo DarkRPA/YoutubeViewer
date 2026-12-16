@@ -3,10 +3,9 @@
     <string name="app_name">YoutuberViewer</string>
     <string name="menu_settings">Ajustes</string>
     <string name="menu_download">Descargar vídeo</string>
-    <string name="menu_reload">Recargar</string>
     <string name="player_extracting">Obteniendo el stream de mayor calidad…</string>
     <string name="player_retry">Reintentar</string>
-    <string name="player_open_in_webview">Ver en la web</string>
+    <string name="player_open_in_webview">Abrir en YouTube</string>
     <string name="player_stream_info">Información del stream</string>
     <string name="player_no_playable_format">No hay ningún formato reproducible en este dispositivo.</string>
     <string name="player_playback_error">Error de reproducción: %1$s</string>
@@ -18,5 +17,15 @@
     <string name="download_completed">Descarga completada (Descargas/YoutuberViewer)</string>
     <string name="download_failed">La descarga ha fallado: %1$s</string>
     <string name="download_enqueued">Descarga iniciada</string>
-    <string name="download_no_video">Abre un vídeo para poder descargarlo</string>
+    <string name="action_search">Buscar</string>
+    <string name="action_account">Cuenta</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_shorts">Shorts</string>
+    <string name="nav_subscriptions">Suscripciones</string>
+    <string name="nav_downloads">Descargas</string>
+    <string name="login_title">Iniciar sesión en YouTube</string>
+    <string name="account_logged_in_title">Sesión iniciada</string>
+    <string name="account_logout_question">¿Quieres cerrar la sesión de YouTube en esta app?</string>
+    <string name="account_logout">Cerrar sesión</string>
+    <string name="player_no_external_app">No hay ninguna app para abrir el enlace</string>
 </resources>

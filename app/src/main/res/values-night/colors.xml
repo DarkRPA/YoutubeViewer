@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_background">@color/surface_dark</color>
+    <color name="app_surface_variant">@color/surface_variant_dark</color>
+    <color name="app_on_surface">@color/on_surface_dark</color>
+    <color name="app_on_surface_variant">@color/on_surface_variant_dark</color>
+    <color name="app_primary_container">@color/purple_container_dark</color>
+    <color name="shimmer_base">#2A223F</color>
+</resources>

@@ -2,14 +2,8 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory app:title="Reproducción">
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="native_player_enabled"
-            app:summary="Abre los vídeos en el reproductor nativo con el stream de mayor bitrate (yt-dlp). Desactivado: se reproducen en la web."
-            app:title="Reproductor nativo" />
         <ListPreference
             app:defaultValue="1080"
-            app:dependency="native_player_enabled"
             app:entries="@array/max_height_entries"
             app:entryValues="@array/max_height_values"
             app:key="max_video_height"
@@ -17,7 +11,6 @@
             app:useSimpleSummaryProvider="true" />
         <ListPreference
             app:defaultValue="auto"
-            app:dependency="native_player_enabled"
             app:entries="@array/codec_entries"
             app:entryValues="@array/codec_values"
             app:key="preferred_codec"
@@ -30,11 +23,19 @@
             app:title="Compartir sesión con yt-dlp" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Contenido">
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="hide_shorts"
+            app:summary="Oculta la pestaña de Shorts y los elimina del inicio, suscripciones, búsquedas y recomendados"
+            app:title="Desactivar Shorts por completo" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="SponsorBlock">
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="sponsorblock_enabled"
-            app:summary="Salta automáticamente segmentos marcados por la comunidad (solo reproductor nativo)"
+            app:summary="Salta automáticamente segmentos marcados por la comunidad"
             app:title="Activar SponsorBlock" />
         <MultiSelectListPreference
             app:defaultValue="@array/sponsorblock_category_defaults"

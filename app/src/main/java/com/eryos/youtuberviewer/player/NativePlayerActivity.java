@@ -24,7 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 
 import com.eryos.youtuberviewer.R;
-import com.eryos.youtuberviewer.browser.MainBrowserActivity;
+import com.eryos.youtuberviewer.browser.YoutubeUrls;
 import com.eryos.youtuberviewer.download.VideoDownloadScheduler;
 import com.eryos.youtuberviewer.extractor.BestBitrateFormatSelector;
 import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
@@ -228,12 +228,15 @@ public class NativePlayerActivity extends AppCompatActivity {
     }
 
     /**
-     * Vuelve al navegador indicando que este vídeo debe reproducirse en la web.
+     * Alternativa si el reproductor nativo falla: abre el vídeo en la app oficial o en el navegador.
      */
     private void openInWebView() {
-        Intent browserIntent = MainBrowserActivity.createWebViewPlaybackIntent(this, videoId);
-        startActivity(browserIntent);
-        finish();
+        Intent externalIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(YoutubeUrls.buildWatchUrl(videoId)));
+        try {
+            startActivity(externalIntent);
+        } catch (android.content.ActivityNotFoundException noHandler) {
+            Toast.makeText(this, R.string.player_no_external_app, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**

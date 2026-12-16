@@ -65,6 +65,12 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.work:work-runtime:2.10.5")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.viewpager2:viewpager2:1.1.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
+    implementation("androidx.fragment:fragment:1.8.9")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
 
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")

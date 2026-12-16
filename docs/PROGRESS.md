@@ -123,3 +123,22 @@ desactivable en Ajustes.
 2. Firma de release (`signingConfigs`) y `gradle wrapper` para tener `./gradlew`.
 3. Posibles mejoras: soportar el formato Premium HLS (616) añadiendo `media3-exoplayer-hls`, reproducción en
    segundo plano (MediaSessionService), DataSource por chunks si googlevideo limita los rangos abiertos.
+
+---
+# v2 — Cliente nativo (Innertube + yt-dlp), diseño morado
+Petición tras probar la v1: cliente 100 % nativo, acento morado, layouts tipo YouTube, comentarios estilo Twitch
+(el vídeo se encoge), likes/dislikes (Return YouTube Dislike), minijuego durante cargas/descargas, feed de
+recomendados y Shorts sin WebView (API Innertube con la cuenta del usuario), pull-to-refresh, doble tap ±10 s,
+secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan en 7 fases (v2-1 … v2-7).
+
+### v2-1 — Base de diseño y navegación (HECHO)
+- Tema Material 3 claro/oscuro con primario `#8B5CF6` (`values/colors.xml`, `values-night/`), iconos vectoriales
+  propios (`drawable/ic_*.xml`), animaciones de ventana y de lista (`anim/`).
+- `ui/MainActivity` (launcher y enlaces de YouTube): toolbar (buscar, cuenta, ajustes) + BottomNavigation
+  (Inicio, Shorts, Suscripciones, Descargas) con fragmentos conservados (show/hide). `ReloadableContent` para
+  recargar tras login y "volver arriba" al repulsar una pestaña. `VideoNavigator.openVideo` punto único.
+- `session/LoginActivity` (único WebView de la app) + `YoutubeSession` (cookies, SAPISID, logout).
+- Eliminada la navegación WebView (`MainBrowserActivity`, clientes WebView, interceptor). Ajuste
+  `native_player_enabled` sustituido por `hide_shorts`. "Ver en la web" del reproductor → abre la app/navegador.
+- Pestañas provisionales (`FeedFragment`, `ShortsFragment`, `DownloadsFragment`, `SearchActivity`).
+- Dependencias nuevas: Glide 4.16, RecyclerView, SwipeRefreshLayout, ViewPager2, ConstraintLayout, Fragment.
