@@ -1,5 +1,8 @@
 package com.eryos.youtuberviewer.ui.watch;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -7,12 +10,15 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.innertube.model.WatchPage;
 import com.eryos.youtuberviewer.ryd.VideoVotes;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 /**
@@ -30,6 +36,9 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
         void onDownloadClicked();
 
         void onShareClicked();
+
+        /** Botón de suscripción pulsado (el estado actual está en la {@link WatchPage}). */
+        void onSubscribeClicked();
     }
 
     private final HeaderActions actions;
@@ -52,6 +61,15 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
     public void setTitle(String title) {
         if (watchPage != null || title == null) return;
         knownTitle = title;
+        notifyItemChanged(0);
+    }
+
+    /**
+     * Cambia el estado del botón de suscripción (al pulsarlo o al deshacerlo si YouTube falla).
+     */
+    public void setSubscribed(boolean subscribed) {
+        if (watchPage == null) return;
+        watchPage.isSubscribed = subscribed;
         notifyItemChanged(0);
     }
 
@@ -86,6 +104,7 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
         private final ImageView channelAvatar;
         private final TextView channelName;
         private final TextView channelSubscribers;
+        private final MaterialButton subscribeButton;
         private final TextView description;
 
         HeaderViewHolder(View itemView) {
@@ -99,6 +118,8 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
             channelName = itemView.findViewById(R.id.watch_channel_name);
             channelSubscribers = itemView.findViewById(R.id.watch_channel_subscribers);
             description = itemView.findViewById(R.id.watch_description);
+            subscribeButton = itemView.findViewById(R.id.watch_subscribe_button);
+            subscribeButton.setOnClickListener(new ActionClickListener(ActionClickListener.SUBSCRIBE));
 
             itemView.findViewById(R.id.action_comments).setOnClickListener(new ActionClickListener(ActionClickListener.COMMENTS));
             itemView.findViewById(R.id.action_download).setOnClickListener(new ActionClickListener(ActionClickListener.DOWNLOAD));
@@ -109,6 +130,7 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
         void bind() {
             title.setText(knownTitle);
             bindVotes();
+            bindSubscribeButton();
             if (watchPage == null) {
                 stats.setText(null);
                 description.setVisibility(View.GONE);
@@ -144,6 +166,31 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
             ratio.setProgressCompat((int) Math.round(votes.getLikeRatio() * 1000), true);
         }
 
+        /**
+         * "Suscribirse" relleno en morado si no se está suscrito; "Suscrito" tonal (gris) si ya se está.
+         * Solo aparece cuando se conoce el canal.
+         */
+        private void bindSubscribeButton() {
+            if (watchPage == null || watchPage.channelId == null) {
+                subscribeButton.setVisibility(View.GONE);
+                return;
+            }
+            Context context = itemView.getContext();
+            subscribeButton.setVisibility(View.VISIBLE);
+            if (watchPage.isSubscribed) {
+                subscribeButton.setText(R.string.watch_subscribed);
+                subscribeButton.setBackgroundTintList(ColorStateList.valueOf(
+                        MaterialColors.getColor(subscribeButton, com.google.android.material.R.attr.colorSurfaceVariant)));
+                subscribeButton.setTextColor(
+                        MaterialColors.getColor(subscribeButton, com.google.android.material.R.attr.colorOnSurfaceVariant));
+            } else {
+                subscribeButton.setText(R.string.watch_subscribe);
+                subscribeButton.setBackgroundTintList(ColorStateList.valueOf(
+                        ContextCompat.getColor(context, R.color.purple_primary)));
+                subscribeButton.setTextColor(Color.WHITE);
+            }
+        }
+
         private String joinWithDot(String first, String second) {
             if (first == null) return second;
             if (second == null) return first;
@@ -155,6 +202,7 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
         static final int COMMENTS = 0;
         static final int DOWNLOAD = 1;
         static final int SHARE = 2;
+        static final int SUBSCRIBE = 3;
         private final int action;
 
         ActionClickListener(int action) {
@@ -166,6 +214,7 @@ public class WatchHeaderAdapter extends RecyclerView.Adapter<WatchHeaderAdapter.
             if (action == COMMENTS) actions.onCommentsClicked();
             if (action == DOWNLOAD) actions.onDownloadClicked();
             if (action == SHARE) actions.onShareClicked();
+            if (action == SUBSCRIBE) actions.onSubscribeClicked();
         }
     }
 

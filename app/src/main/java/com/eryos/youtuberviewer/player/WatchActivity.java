@@ -43,6 +43,7 @@ import com.eryos.youtuberviewer.innertube.model.VideoItem;
 import com.eryos.youtuberviewer.innertube.model.WatchPage;
 import com.eryos.youtuberviewer.ryd.ReturnYouTubeDislikeClient;
 import com.eryos.youtuberviewer.ryd.VideoVotes;
+import com.eryos.youtuberviewer.session.YoutubeSession;
 import com.eryos.youtuberviewer.settings.AppPreferences;
 import com.eryos.youtuberviewer.sponsorblock.SponsorBlockClient;
 import com.eryos.youtuberviewer.sponsorblock.SponsorSegment;
@@ -97,6 +98,8 @@ public class WatchActivity extends AppCompatActivity {
 
     private WatchLayoutController layoutController;
     private OrientationLockReleaser orientationLock;
+    /** Página del vídeo actual (canal, suscripción…) o null mientras se carga. */
+    private WatchPage currentWatchPage;
     private CommentsPanelController commentsController;
     private WatchHeaderAdapter headerAdapter;
     private FeedAdapter relatedAdapter;
@@ -178,6 +181,7 @@ public class WatchActivity extends AppCompatActivity {
         runningTasks.clear();
         videoId = newVideoId;
         currentStreamInfo = null;
+        currentWatchPage = null;
         relatedContinuationToken = null;
         loadingMoreRelated = false;
         alreadyRetriedAfterExpiredUrl = false;
@@ -535,6 +539,7 @@ public class WatchActivity extends AppCompatActivity {
     // ---------------------------------------------------------------- Detalles, relacionados y votos
 
     private void showWatchPage(WatchPage page) {
+        currentWatchPage = page;
         headerAdapter.setWatchPage(page);
         session.updateMetadata(page.title, page.channelName);
         if (page.title != null && currentStreamInfo == null) playerTitle.setText(page.title);
@@ -605,6 +610,36 @@ public class WatchActivity extends AppCompatActivity {
         startActivity(Intent.createChooser(shareIntent, getString(R.string.share_chooser_title)));
     }
 
+    /**
+     * Botón de suscripción: sin sesión avisa de que hay que iniciarla; para anular pide confirmación;
+     * para suscribirse lo hace directamente.
+     */
+    private void onSubscribeButtonClicked() {
+        if (currentWatchPage == null) return;
+        if (!YoutubeSession.isLoggedIn()) {
+            Toast.makeText(this, R.string.watch_subscribe_login_required, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!currentWatchPage.isSubscribed) {
+            changeSubscription(true);
+            return;
+        }
+        String channelName = currentWatchPage.channelName == null ? "" : currentWatchPage.channelName;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.watch_unsubscribe_title, channelName))
+                .setPositiveButton(R.string.watch_unsubscribe_confirm, new UnsubscribeConfirmedListener())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * Cambia el botón al momento y envía la petición; si YouTube falla se deshace (ver {@link SubscriptionTask}).
+     */
+    private void changeSubscription(boolean subscribe) {
+        headerAdapter.setSubscribed(subscribe);
+        runningTasks.add(new SubscriptionTask(currentWatchPage, subscribe).start());
+    }
+
     private void openExternally() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(YoutubeUrls.buildWatchUrl(videoId))));
@@ -664,6 +699,45 @@ public class WatchActivity extends AppCompatActivity {
         protected void onFailed(Exception error) {
             Log.w(TAG, "No se ha podido cargar la página del vídeo", error);
             commentsController.setCommentsSource(null);
+        }
+    }
+
+    private class SubscriptionTask extends BackgroundTask<Void> {
+        private final WatchPage page;
+        private final boolean subscribe;
+
+        SubscriptionTask(WatchPage page, boolean subscribe) {
+            this.page = page;
+            this.subscribe = subscribe;
+        }
+
+        @Override
+        protected Void runInBackground() throws Exception {
+            repository.setSubscribed(page, subscribe);
+            return null;
+        }
+
+        @Override
+        protected void onSucceeded(Void result) {
+            if (subscribe && page.channelName != null) {
+                Toast.makeText(WatchActivity.this, getString(R.string.watch_subscribed_toast, page.channelName),
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            Log.w(TAG, "No se ha podido cambiar la suscripción", error);
+            if (page == currentWatchPage) headerAdapter.setSubscribed(!subscribe);
+            Toast.makeText(WatchActivity.this, getString(R.string.watch_subscribe_failed, error.getMessage()),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private class UnsubscribeConfirmedListener implements DialogInterface.OnClickListener {
+        @Override
+        public void onClick(DialogInterface dialog, int which) {
+            if (currentWatchPage != null) changeSubscription(false);
         }
     }
 
@@ -794,6 +868,11 @@ public class WatchActivity extends AppCompatActivity {
         @Override
         public void onShareClicked() {
             shareVideo();
+        }
+
+        @Override
+        public void onSubscribeClicked() {
+            onSubscribeButtonClicked();
         }
     }
 

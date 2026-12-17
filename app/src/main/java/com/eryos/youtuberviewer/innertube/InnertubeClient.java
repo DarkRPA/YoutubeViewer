@@ -1,5 +1,6 @@
 package com.eryos.youtuberviewer.innertube;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -191,6 +192,32 @@ public class InnertubeClient {
         body.addProperty("createReplyParams", createReplyParams);
         body.addProperty("commentText", replyText);
         return post("comment/create_comment_reply", body);
+    }
+
+    /**
+     * Suscribe al usuario a un canal.
+     * @param channelId Canal ({@code UC…})
+     * @param params Parámetro del botón de suscripción ({@code WatchPage.subscribeParams}); puede ser null
+     */
+    public JsonObject subscribe(String channelId, String params) throws IOException {
+        return post("subscription/subscribe", subscriptionBody(channelId, params));
+    }
+
+    /**
+     * Anula la suscripción del usuario a un canal.
+     * @param params Parámetro del botón ({@code WatchPage.unsubscribeParams}); puede ser null
+     */
+    public JsonObject unsubscribe(String channelId, String params) throws IOException {
+        return post("subscription/unsubscribe", subscriptionBody(channelId, params));
+    }
+
+    private JsonObject subscriptionBody(String channelId, String params) {
+        JsonObject body = new JsonObject();
+        JsonArray channelIds = new JsonArray();
+        channelIds.add(channelId);
+        body.add("channelIds", channelIds);
+        if (params != null) body.addProperty("params", params);
+        return body;
     }
 
     /** Secuencia de Shorts recomendada a partir de unos {@code sequenceParams}. */

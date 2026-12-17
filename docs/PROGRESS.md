@@ -447,3 +447,15 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   del servidor si aún no se habían pedido. Si falla, Toast y el texto se conserva.
 - Test con JSON sintético de usuario con sesión (`replyParamsAreReadFromTheCommentToolbarOnlyWhenLoggedIn`).
 - PENDIENTE: que el usuario confirme en el móvil que la respuesta se publica (el sandbox no tiene cuenta).
+
+### v2-23 — Botón de suscribirse (HECHO, envío sin probar con cuenta)
+- `WatchPageParser.readSubscription`: de `videoSecondaryInfoRenderer.subscribeButton` (búsqueda recursiva, vale para
+  `subscribeButtonRenderer` y `subscribeButtonViewModel`) lee `subscribed`, `params` de `subscribeEndpoint` y de
+  `unsubscribeEndpoint`. Nuevos campos de `WatchPage`: `isSubscribed`, `subscribeParams`, `unsubscribeParams`.
+  Test con `next.json`.
+- `InnertubeClient.subscribe/unsubscribe` (`subscription/subscribe|unsubscribe`, cuerpo `channelIds` + `params`) y
+  `YoutubeRepository.setSubscribed(page, bool)`.
+- `WatchHeaderAdapter`: `MaterialButton` `watch_subscribe_button` en la fila del canal ("Suscribirse" morado /
+  "Suscrito" tonal). `WatchActivity.onSubscribeButtonClicked`: sin sesión → Toast; anular → diálogo de confirmación;
+  cambio optimista con `SubscriptionTask`, que lo deshace si YouTube falla.
+- PENDIENTE: confirmar en el móvil con cuenta. Botón solo en la pantalla de vídeo (no en Shorts).

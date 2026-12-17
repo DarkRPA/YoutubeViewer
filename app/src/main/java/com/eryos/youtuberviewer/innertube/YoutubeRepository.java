@@ -155,6 +155,21 @@ public class YoutubeRepository {
     }
 
     /**
+     * Suscribe o anula la suscripción al canal de un vídeo con la cuenta del usuario.
+     * @param page Página del vídeo (canal y parámetros)
+     * @param subscribe true para suscribirse, false para anular la suscripción
+     * @throws IOException Si falla la red o YouTube responde con error
+     */
+    public void setSubscribed(WatchPage page, boolean subscribe) throws IOException {
+        if (page.channelId == null) throw new IOException("Canal desconocido");
+        if (subscribe) {
+            client.subscribe(page.channelId, page.subscribeParams);
+        } else {
+            client.unsubscribe(page.channelId, page.unsubscribeParams);
+        }
+    }
+
+    /**
      * Comprueba la respuesta de una acción de comentarios: vale si el estado es correcto o si devuelve el
      * comentario creado.
      * @param defaultError Mensaje si YouTube no explica el motivo del rechazo

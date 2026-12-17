@@ -20,4 +20,10 @@ public class WatchPage {
     public FeedPage related = new FeedPage();
     /** Token para pedir la primera página de comentarios o null si están desactivados. */
     public String commentsContinuationToken;
+    /** true si el usuario ya está suscrito al canal (solo fiable con la sesión iniciada). */
+    public boolean isSubscribed;
+    /** Parámetro de {@code subscription/subscribe} o null si YouTube no lo ha enviado. */
+    public String subscribeParams;
+    /** Parámetro de {@code subscription/unsubscribe} o null si YouTube no lo ha enviado. */
+    public String unsubscribeParams;
 }

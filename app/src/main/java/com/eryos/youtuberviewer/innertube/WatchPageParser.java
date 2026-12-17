@@ -43,6 +43,7 @@ public class WatchPageParser {
         page.channelId = JsonNavigator.string(owner, "title", "runs", 0, "navigationEndpoint", "browseEndpoint", "browseId");
         page.channelAvatarUrl = JsonNavigator.largestImageUrl(JsonNavigator.array(owner, "thumbnail", "thumbnails"));
         page.subscriberCountText = JsonNavigator.textAt(owner, "subscriberCountText");
+        readSubscription(page, JsonNavigator.path(secondaryInfo, "subscribeButton"));
 
         page.likeCountText = CommentsParser.findFirstString(
                 findFirstObjectWithKeyDeep(primaryInfo, "likeButtonViewModel"), "title");
@@ -67,6 +68,22 @@ public class WatchPageParser {
             }
         }
         return null;
+    }
+
+    /**
+     * Estado de la suscripción al canal y parámetros para suscribirse y anularla. Se buscan a cualquier
+     * profundidad para valer tanto con {@code subscribeButtonRenderer} como con {@code subscribeButtonViewModel}.
+     */
+    private void readSubscription(WatchPage page, JsonElement subscribeButton) {
+        if (subscribeButton == null) return;
+        JsonElement subscribed = findFirstObjectWithKeyDeep(subscribeButton, "subscribed");
+        page.isSubscribed = subscribed != null && subscribed.isJsonPrimitive() && subscribed.getAsBoolean();
+        page.subscribeParams = JsonNavigator.string(findFirstObjectWithKeyDeep(subscribeButton, "subscribeEndpoint"), "params");
+        page.unsubscribeParams = JsonNavigator.string(findFirstObjectWithKeyDeep(subscribeButton, "unsubscribeEndpoint"), "params");
+        if (page.channelId == null) {
+            page.channelId = JsonNavigator.string(findFirstObjectWithKeyDeep(subscribeButton, "subscribeEndpoint"),
+                    "channelIds", 0);
+        }
     }
 
     /**

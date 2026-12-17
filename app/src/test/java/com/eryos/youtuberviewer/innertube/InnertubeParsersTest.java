@@ -70,6 +70,10 @@ public class InnertubeParsersTest {
         assertEquals("19\u00a0M", page.likeCountText);
         assertTrue(page.description.contains("Never Gonna Give You Up"));
         assertNotNull(page.commentsContinuationToken);
+        assertEquals("UCuAXFkgsw1L7xaCfnd5JJOw", page.channelId);
+        assertFalse(page.isSubscribed);
+        assertEquals("EgIIAxgAIgtkUXc0dzlXZ1hjUQ%3D%3D", page.subscribeParams);
+        assertEquals("CgIIAxILZFF3NHc5V2dYY1EYAA%3D%3D", page.unsubscribeParams);
 
         assertTrue(page.related.items.size() >= 15);
         assertTrue(page.related.hasMore());
