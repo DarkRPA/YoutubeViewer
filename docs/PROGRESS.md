@@ -428,3 +428,9 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   okhttp-dnsoverhttps) vía `HttpClients.blockedDomainResistantClient()`. Solo para ese dominio.
 - PENDIENTE: respaldo HLS en Shorts; tests unitarios de `Ipv4PreferringDns`, `BlockedDomainFallbackDns` y
   `copyWithOnlyHls`; lint; prueba en dispositivo (pedir log nuevo con "URL ligada a …").
+
+### v2-21 — Regresar al feed directamente (HECHO)
+- La flecha de la pantalla del vídeo (`ClickAction.BACK`) llama a `WatchActivity.closeVideo()` y sale al feed siempre,
+  aunque haya comentarios abiertos o se esté en pantalla completa. Antes delegaba en el gesto atrás, que deshacía pasos.
+- Gesto/botón atrás del sistema (`WatchBackPressedCallback`): cierra los comentarios si están abiertos; si no, sale.
+  Ya no quita primero la pantalla completa (decisión del usuario).

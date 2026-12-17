@@ -580,6 +580,14 @@ public class WatchActivity extends AppCompatActivity {
      * Fuerza la orientación pedida por el usuario; se libera sola al girar el móvil a esa posición.
      * @param landscape true para pantalla completa horizontal
      */
+    /**
+     * Cierra la pantalla del vídeo y vuelve a la anterior (el feed). Si el vídeo estaba cargado sigue en el
+     * mini-reproductor (ver {@link #onDestroy()}).
+     */
+    private void closeVideo() {
+        finish();
+    }
+
     private void requestOrientation(boolean landscape) {
         orientationLock.lockTo(landscape);
     }
@@ -813,7 +821,8 @@ public class WatchActivity extends AppCompatActivity {
     }
 
     /**
-     * Atrás: primero cierra comentarios, después sale de horizontal y, por último, cierra el vídeo.
+     * Gesto o botón atrás del sistema: si los comentarios están abiertos los cierra; si no, vuelve al feed
+     * directamente (aunque se esté en pantalla completa).
      */
     private class WatchBackPressedCallback extends OnBackPressedCallback {
         WatchBackPressedCallback() {
@@ -824,10 +833,8 @@ public class WatchActivity extends AppCompatActivity {
         public void handleOnBackPressed() {
             if (layoutController.isCommentsOpen()) {
                 layoutController.setCommentsOpen(false);
-            } else if (layoutController.isLandscape()) {
-                requestOrientation(false);
             } else {
-                finish();
+                closeVideo();
             }
         }
     }
@@ -867,7 +874,7 @@ public class WatchActivity extends AppCompatActivity {
         @Override
         public void onClick(View view) {
             if (action == BACK) {
-                getOnBackPressedDispatcher().onBackPressed();
+                closeVideo();
             } else if (action == TOGGLE_COMMENTS) {
                 toggleComments();
             } else if (action == STREAM_INFO) {
