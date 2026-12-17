@@ -33,12 +33,23 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public interface RepliesActions {
         /** Cargar (primera vez) o continuar las respuestas de un comentario. */
         void onLoadReplies(CommentItem parent, String continuationToken);
+
+        /**
+         * El usuario quiere responder a un comentario.
+         * @param threadParent Comentario de primer nivel del hilo (donde se mostrará la respuesta)
+         * @param target Comentario al que se responde (el propio hilo o una de sus respuestas)
+         */
+        void onReplyRequested(CommentItem threadParent, CommentItem target);
     }
 
     /** Estado del hilo de respuestas de un comentario. */
     private static class ThreadState {
         boolean expanded;
         boolean loading;
+        /** true cuando ya se han pedido a YouTube las respuestas del hilo. */
+        boolean repliesRequested;
+        /** Respuestas publicadas por el usuario en esta sesión (se muestran las primeras). */
+        final List<CommentItem> postedReplies = new ArrayList<>();
         final List<CommentItem> replies = new ArrayList<>();
         String nextToken;
     }
@@ -61,6 +72,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private final Map<CommentItem, ThreadState> threads = new HashMap<>();
     private final List<Row> rows = new ArrayList<>();
     private boolean showingFooter;
+    private boolean repliesAllowed;
 
     public CommentsAdapter(RepliesActions repliesActions) {
         this.repliesActions = repliesActions;
@@ -85,6 +97,35 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         rebuildRows();
     }
 
+    /**
+     * Activa el botón "Responder" en los comentarios que lo permiten (solo con la sesión iniciada).
+     */
+    public void setRepliesAllowed(boolean allowed) {
+        if (allowed == repliesAllowed) return;
+        repliesAllowed = allowed;
+        rebuildRows();
+    }
+
+    /**
+     * Muestra una respuesta recién publicada por el usuario al principio del hilo, desplegándolo.
+     * @param threadParent Comentario de primer nivel del hilo
+     * @param reply Respuesta publicada
+     */
+    public void insertReply(CommentItem threadParent, CommentItem reply) {
+        ThreadState thread = threadOf(threadParent);
+        thread.postedReplies.add(reply);
+        expandThread(threadParent, thread);
+        rebuildRows();
+    }
+
+    /** @return Posición en la lista de la fila de ese comentario o -1 si no está visible */
+    public int positionOf(CommentItem comment) {
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).comment == comment) return i;
+        }
+        return -1;
+    }
+
     public void setLoadingFooterVisible(boolean visible) {
         if (visible == showingFooter) return;
         showingFooter = visible;
@@ -101,12 +142,24 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     void toggleReplies(CommentItem parent) {
         ThreadState thread = threadOf(parent);
         if (thread.loading) return;
-        thread.expanded = !thread.expanded;
-        if (thread.expanded && thread.replies.isEmpty()) {
+        if (thread.expanded) {
+            thread.expanded = false;
+        } else {
+            expandThread(parent, thread);
+        }
+        rebuildRows();
+    }
+
+    /**
+     * Despliega un hilo y, si aún no se han pedido, solicita sus respuestas a YouTube.
+     */
+    private void expandThread(CommentItem parent, ThreadState thread) {
+        thread.expanded = true;
+        if (!thread.repliesRequested && parent.repliesContinuationToken != null) {
+            thread.repliesRequested = true;
             thread.loading = true;
             repliesActions.onLoadReplies(parent, parent.repliesContinuationToken);
         }
-        rebuildRows();
     }
 
     /** Añade una página de respuestas al hilo de un comentario. */
@@ -122,7 +175,11 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public void onRepliesFailed(CommentItem parent) {
         ThreadState thread = threadOf(parent);
         thread.loading = false;
-        if (thread.replies.isEmpty()) thread.expanded = false;
+        if (thread.replies.isEmpty()) {
+            // Se permite reintentar al volver a desplegarlo
+            thread.repliesRequested = false;
+            if (thread.postedReplies.isEmpty()) thread.expanded = false;
+        }
         rebuildRows();
     }
 
@@ -141,6 +198,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             rows.add(new Row(TYPE_COMMENT, comment, null));
             ThreadState thread = threads.get(comment);
             if (thread == null || !thread.expanded) continue;
+            for (CommentItem reply : thread.postedReplies) rows.add(new Row(TYPE_COMMENT, reply, comment));
             for (CommentItem reply : thread.replies) rows.add(new Row(TYPE_COMMENT, reply, comment));
             if (thread.nextToken != null && !thread.loading) rows.add(new Row(TYPE_MORE_REPLIES, null, comment));
         }
@@ -174,7 +232,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Row row = rows.get(position);
-        if (holder instanceof CommentViewHolder) ((CommentViewHolder) holder).bind(row.comment, row.parent != null);
+        if (holder instanceof CommentViewHolder) ((CommentViewHolder) holder).bind(row.comment, row.parent);
         if (holder instanceof MoreRepliesViewHolder) ((MoreRepliesViewHolder) holder).bind(row.parent);
     }
 
@@ -184,8 +242,11 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         private final TextView text;
         private final TextView likes;
         private final TextView replies;
+        private final TextView replyButton;
         private final int basePaddingStart;
         private CommentItem bound;
+        /** Comentario de primer nivel del hilo (el propio comentario si no es una respuesta). */
+        private CommentItem boundThreadParent;
 
         CommentViewHolder(View itemView) {
             super(itemView);
@@ -195,11 +256,21 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             likes = itemView.findViewById(R.id.comment_likes);
             replies = itemView.findViewById(R.id.comment_replies);
             basePaddingStart = itemView.getPaddingStart();
+            replyButton = itemView.findViewById(R.id.comment_reply_button);
             replies.setOnClickListener(this);
+            replyButton.setOnClickListener(this);
         }
 
-        void bind(CommentItem comment, boolean shownAsReply) {
+        /**
+         * @param comment Comentario a mostrar
+         * @param threadParent Comentario del hilo si se muestra como respuesta, o null si es de primer nivel
+         */
+        void bind(CommentItem comment, CommentItem threadParent) {
             bound = comment;
+            boolean shownAsReply = threadParent != null;
+            boundThreadParent = shownAsReply ? threadParent : comment;
+            boolean canReply = repliesAllowed && comment.createReplyParams != null;
+            replyButton.setVisibility(canReply ? View.VISIBLE : View.GONE);
             // Las respuestas se sangran para que se vea a qué comentario pertenecen
             int indent = shownAsReply ? Math.round(44 * itemView.getResources().getDisplayMetrics().density) : 0;
             itemView.setPaddingRelative(basePaddingStart + indent, itemView.getPaddingTop(),
@@ -220,26 +291,33 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
 
         private void bindRepliesToggle(CommentItem comment, boolean shownAsReply) {
-            boolean hasReplies = !shownAsReply && comment.repliesContinuationToken != null
+            ThreadState thread = threads.get(comment);
+            boolean hasServerReplies = comment.repliesContinuationToken != null
                     && comment.replyCountText != null && !"0".equals(comment.replyCountText);
-            if (!hasReplies) {
+            boolean hasPostedReplies = thread != null && !thread.postedReplies.isEmpty();
+            if (shownAsReply || (!hasServerReplies && !hasPostedReplies)) {
                 replies.setVisibility(View.GONE);
                 return;
             }
             replies.setVisibility(View.VISIBLE);
-            ThreadState thread = threads.get(comment);
             if (thread != null && thread.loading) {
                 replies.setText(R.string.comments_loading_replies);
             } else if (thread != null && thread.expanded) {
                 replies.setText(R.string.comments_hide_replies);
             } else {
-                replies.setText(itemView.getContext().getString(R.string.comments_show_replies, comment.replyCountText));
+                String count = hasServerReplies ? comment.replyCountText : String.valueOf(thread.postedReplies.size());
+                replies.setText(itemView.getContext().getString(R.string.comments_show_replies, count));
             }
         }
 
         @Override
         public void onClick(View view) {
-            if (bound != null) toggleReplies(bound);
+            if (bound == null) return;
+            if (view == replyButton) {
+                repliesActions.onReplyRequested(boundThreadParent, bound);
+            } else {
+                toggleReplies(bound);
+            }
         }
     }
 

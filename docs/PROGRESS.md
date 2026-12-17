@@ -434,3 +434,16 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   aunque haya comentarios abiertos o se esté en pantalla completa. Antes delegaba en el gesto atrás, que deshacía pasos.
 - Gesto/botón atrás del sistema (`WatchBackPressedCallback`): cierra los comentarios si están abiertos; si no, sale.
   Ya no quita primero la pantalla completa (decisión del usuario).
+
+### v2-22 — Responder a comentarios (HECHO, envío sin probar con cuenta)
+- `CommentsParser` indexa también `engagementToolbarSurfaceEntityPayload` (por `entityKey`) y, siguiendo el
+  `toolbarSurfaceKey` del `commentViewModel`, guarda `CommentItem.createReplyParams` (búsqueda de
+  `createReplyParams` dentro de `replyCommand`). Sin sesión ese comando es un modal de "Inicia sesión" → null.
+- `InnertubeClient.createCommentReply` (`comment/create_comment_reply`, cuerpo `createReplyParams` + `commentText`) y
+  `YoutubeRepository.postReply` (validación común `ensureActionSucceeded`).
+- UI: botón "Responder" en cada comentario/respuesta (con sesión y parámetro). Al pulsarlo el panel entra en modo
+  respuesta (barra "Respondiendo a @autor ✕", pista distinta, teclado). La respuesta publicada aparece como "Tú" al
+  principio del hilo (`CommentsAdapter.insertReply`, lista `postedReplies`), que se despliega y pide las respuestas
+  del servidor si aún no se habían pedido. Si falla, Toast y el texto se conserva.
+- Test con JSON sintético de usuario con sesión (`replyParamsAreReadFromTheCommentToolbarOnlyWhenLoggedIn`).
+- PENDIENTE: que el usuario confirme en el móvil que la respuesta se publica (el sandbox no tiene cuenta).

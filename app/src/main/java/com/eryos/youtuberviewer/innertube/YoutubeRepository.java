@@ -141,12 +141,30 @@ public class YoutubeRepository {
      * @throws IOException Si falla la red o YouTube no lo acepta
      */
     public void postComment(String createCommentParams, String commentText) throws IOException {
-        JsonObject response = client.createComment(createCommentParams, commentText);
+        ensureActionSucceeded(client.createComment(createCommentParams, commentText),
+                "YouTube no ha aceptado el comentario");
+    }
+
+    /**
+     * Publica una respuesta a un comentario con la cuenta del usuario.
+     * @throws IOException Si falla la red o YouTube no la acepta
+     */
+    public void postReply(String createReplyParams, String replyText) throws IOException {
+        ensureActionSucceeded(client.createCommentReply(createReplyParams, replyText),
+                "YouTube no ha aceptado la respuesta");
+    }
+
+    /**
+     * Comprueba la respuesta de una acción de comentarios: vale si el estado es correcto o si devuelve el
+     * comentario creado.
+     * @param defaultError Mensaje si YouTube no explica el motivo del rechazo
+     */
+    private void ensureActionSucceeded(JsonObject response, String defaultError) throws IOException {
         String status = JsonNavigator.string(response, "actionResult", "status");
         boolean created = CommentsParser.findFirstString(response, "commentId") != null;
         if (!"STATUS_SUCCEEDED".equals(status) && !created) {
             String feedback = JsonNavigator.textAt(response, "actionResult", "feedback");
-            throw new IOException(feedback != null ? feedback : "YouTube no ha aceptado el comentario");
+            throw new IOException(feedback != null ? feedback : defaultError);
         }
     }
 

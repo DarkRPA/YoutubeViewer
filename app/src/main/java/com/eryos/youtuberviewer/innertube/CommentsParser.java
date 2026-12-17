@@ -22,7 +22,9 @@ public class CommentsParser {
      * @return Página de comentarios
      */
     public CommentsPage parse(JsonElement commentsResponse) {
-        Map<String, JsonObject> payloadsByKey = indexCommentPayloads(commentsResponse);
+        Map<String, JsonObject> payloadsByKey = indexEntityPayloads(commentsResponse, "commentEntityPayload");
+        Map<String, JsonObject> toolbarsByKey =
+                indexEntityPayloads(commentsResponse, "engagementToolbarSurfaceEntityPayload");
         CommentsPage page = new CommentsPage();
 
         for (JsonElement endpoint : JsonNavigator.array(commentsResponse, "onResponseReceivedEndpoints")) {
@@ -35,12 +37,14 @@ public class CommentsParser {
 
                 // Comentario de primer nivel (dentro de un hilo) o respuesta (viewModel suelto)
                 JsonObject thread = JsonNavigator.object(item, "commentThreadRenderer");
-                String commentKey = thread != null
-                        ? JsonNavigator.string(thread, "commentViewModel", "commentViewModel", "commentKey")
-                        : JsonNavigator.string(item, "commentViewModel", "commentKey");
+                JsonObject viewModel = thread != null
+                        ? JsonNavigator.object(thread, "commentViewModel", "commentViewModel")
+                        : JsonNavigator.object(item, "commentViewModel");
+                String commentKey = JsonNavigator.string(viewModel, "commentKey");
                 JsonObject payload = commentKey == null ? null : payloadsByKey.get(commentKey);
                 if (payload != null) {
                     CommentItem comment = toCommentItem(payload);
+                    comment.createReplyParams = findReplyParams(viewModel, toolbarsByKey);
                     if (thread != null) comment.repliesContinuationToken = findRepliesToken(thread);
                     page.comments.add(comment);
                 }
@@ -67,6 +71,19 @@ public class CommentsParser {
     }
 
     /**
+     * El parámetro para responder está en el comando "Responder" de la barra de acciones del comentario
+     * ({@code engagementToolbarSurfaceEntityPayload.replyCommand}), enlazada por {@code toolbarSurfaceKey}.
+     * Sin sesión ese comando es un aviso de "Inicia sesión" y no lo contiene.
+     * @return El parámetro {@code createReplyParams} o null si no se puede responder
+     */
+    private String findReplyParams(JsonObject viewModel, Map<String, JsonObject> toolbarsByKey) {
+        String toolbarKey = JsonNavigator.string(viewModel, "toolbarSurfaceKey");
+        JsonObject toolbar = toolbarKey == null ? null : toolbarsByKey.get(toolbarKey);
+        if (toolbar == null) return null;
+        return findFirstString(toolbar.get("replyCommand"), "createReplyParams");
+    }
+
+    /**
      * Busca recursivamente el primer valor de texto con esa clave (la ruta exacta cambia con frecuencia).
      */
     static String findFirstString(JsonElement node, String key) {
@@ -87,11 +104,16 @@ public class CommentsParser {
         return null;
     }
 
-    private Map<String, JsonObject> indexCommentPayloads(JsonElement commentsResponse) {
+    /**
+     * Indexa por su clave las entidades de un tipo enviadas en {@code frameworkUpdates}.
+     * @param payloadType Tipo de entidad (por ejemplo {@code commentEntityPayload})
+     */
+    private Map<String, JsonObject> indexEntityPayloads(JsonElement commentsResponse, String payloadType) {
         Map<String, JsonObject> payloadsByKey = new HashMap<>();
         for (JsonElement mutation : JsonNavigator.array(commentsResponse, "frameworkUpdates", "entityBatchUpdate", "mutations")) {
-            JsonObject payload = JsonNavigator.object(mutation, "payload", "commentEntityPayload");
-            String key = JsonNavigator.string(payload, "key");
+            JsonObject payload = JsonNavigator.object(mutation, "payload", payloadType);
+            String key = JsonNavigator.string(mutation, "entityKey");
+            if (key == null) key = JsonNavigator.string(payload, "key");
             if (payload != null && key != null) payloadsByKey.put(key, payload);
         }
         return payloadsByKey;

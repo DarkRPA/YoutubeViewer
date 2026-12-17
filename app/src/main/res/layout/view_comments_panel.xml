@@ -45,6 +45,37 @@
         android:layout_height="1dp"
         android:background="?attr/colorSurfaceVariant" />
 
+    <!-- Visible mientras se escribe una respuesta a un comentario concreto -->
+    <LinearLayout
+        android:id="@+id/comment_reply_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceVariant"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/comment_reply_target"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.YoutuberViewer.Meta" />
+
+        <ImageButton
+            android:id="@+id/comment_reply_cancel"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/comments_reply_cancel"
+            android:src="@drawable/ic_close"
+            app:tint="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+
     <!-- Solo visible con la sesión iniciada y comentarios abiertos -->
     <LinearLayout
         android:id="@+id/comment_composer"

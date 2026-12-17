@@ -106,4 +106,9 @@
     <string name="comments_hide_replies">▴ Ocultar respuestas</string>
     <string name="comments_loading_replies">Cargando respuestas…</string>
     <string name="comments_more_replies">Mostrar más respuestas</string>
+    <string name="comments_reply">Responder</string>
+    <string name="comments_replying_to">Respondiendo a %1$s</string>
+    <string name="comments_reply_cancel">Cancelar respuesta</string>
+    <string name="comments_reply_hint">Añade una respuesta…</string>
+    <string name="comments_reply_posted">Respuesta publicada</string>
 </resources>

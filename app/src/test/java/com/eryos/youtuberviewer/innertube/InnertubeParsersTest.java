@@ -3,6 +3,7 @@ package com.eryos.youtuberviewer.innertube;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.eryos.youtuberviewer.innertube.model.CommentsPage;
@@ -111,6 +112,26 @@ public class InnertubeParsersTest {
                 + "\"createRenderer\":{\"commentSimpleboxRenderer\":{\"submitButton\":{\"buttonRenderer\":"
                 + "{\"serviceEndpoint\":{\"createCommentEndpoint\":{\"createCommentParams\":\"PARAMS\"}}}}}}}}]}}]}");
         assertEquals("PARAMS", new CommentsParser().parse(loggedIn).createCommentParams);
+    }
+
+    @Test
+    public void replyParamsAreReadFromTheCommentToolbarOnlyWhenLoggedIn() throws IOException {
+        CommentsPage loggedOut = new CommentsParser().parse(loadFixture("comments.json"));
+        assertNull("Sin sesión el comando de responder pide iniciar sesión", loggedOut.comments.get(0).createReplyParams);
+
+        JsonElement loggedIn = JsonParser.parseString("{\"onResponseReceivedEndpoints\":[{\"reloadContinuationItemsCommand\":"
+                + "{\"continuationItems\":[{\"commentThreadRenderer\":{\"commentViewModel\":{\"commentViewModel\":"
+                + "{\"commentKey\":\"CK\",\"toolbarSurfaceKey\":\"TK\"}}}}]}}],"
+                + "\"frameworkUpdates\":{\"entityBatchUpdate\":{\"mutations\":["
+                + "{\"entityKey\":\"CK\",\"payload\":{\"commentEntityPayload\":{\"key\":\"CK\","
+                + "\"properties\":{\"commentId\":\"C1\",\"content\":{\"content\":\"Hola\"}}}}},"
+                + "{\"entityKey\":\"TK\",\"payload\":{\"engagementToolbarSurfaceEntityPayload\":{\"replyCommand\":"
+                + "{\"innertubeCommand\":{\"createCommentReplyDialogEndpoint\":{\"dialog\":{\"commentReplyDialogRenderer\":"
+                + "{\"replyButton\":{\"buttonRenderer\":{\"serviceEndpoint\":{\"createCommentReplyEndpoint\":"
+                + "{\"createReplyParams\":\"REPLY_PARAMS\"}}}}}}}}}}}}]}}}");
+        CommentsPage page = new CommentsParser().parse(loggedIn);
+        assertEquals(1, page.comments.size());
+        assertEquals("REPLY_PARAMS", page.comments.get(0).createReplyParams);
     }
 
     @Test

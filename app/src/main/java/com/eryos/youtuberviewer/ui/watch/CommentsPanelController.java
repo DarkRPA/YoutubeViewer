@@ -26,7 +26,7 @@ import java.util.List;
  * <ul>
  *     <li>La primera página al abrirlo por primera vez y las siguientes al llegar al final.</li>
  *     <li>Las respuestas de cada comentario al desplegarlo.</li>
- *     <li>Con la sesión iniciada, un campo para publicar comentarios.</li>
+ *     <li>Con la sesión iniciada, un campo para publicar comentarios o responder a uno concreto.</li>
  * </ul>
  * Se usa tanto en la pantalla de vídeo como en los Shorts.
  */
@@ -44,6 +44,8 @@ public class CommentsPanelController {
     private final View composer;
     private final EditText commentInput;
     private final View sendButton;
+    private final View replyBanner;
+    private final TextView replyTargetView;
     private final List<BackgroundTask<?>> runningTasks = new ArrayList<>();
 
     private String firstPageToken;
@@ -51,6 +53,10 @@ public class CommentsPanelController {
     private String createCommentParams;
     private boolean firstPageRequested;
     private BackgroundTask<CommentsPage> pageTask;
+    /** Hilo donde se mostrará la respuesta que se está escribiendo, o null si se escribe un comentario. */
+    private CommentItem replyThreadParent;
+    /** Comentario al que se responde, o null si se escribe un comentario. */
+    private CommentItem replyTarget;
 
     /**
      * @param context Contexto
@@ -66,11 +72,14 @@ public class CommentsPanelController {
         this.composer = panel.findViewById(R.id.comment_composer);
         this.commentInput = panel.findViewById(R.id.comment_input);
         this.sendButton = panel.findViewById(R.id.comment_send_button);
+        this.replyBanner = panel.findViewById(R.id.comment_reply_banner);
+        this.replyTargetView = panel.findViewById(R.id.comment_reply_target);
 
         commentsList.setLayoutManager(new LinearLayoutManager(context));
         commentsList.setAdapter(adapter);
         commentsList.addOnScrollListener(new LoadMoreScrollListener());
         sendButton.setOnClickListener(new SendClickListener());
+        panel.findViewById(R.id.comment_reply_cancel).setOnClickListener(new CancelReplyClickListener());
     }
 
     /**
@@ -87,6 +96,7 @@ public class CommentsPanelController {
         countView.setText(null);
         composer.setVisibility(View.GONE);
         commentInput.setText(null);
+        exitReplyMode();
         messageView.setVisibility(View.GONE);
         loadingIndicator.setVisibility(View.VISIBLE);
     }
@@ -129,15 +139,59 @@ public class CommentsPanelController {
      * El campo para comentar solo aparece si hay sesión y YouTube ha enviado el parámetro para publicar.
      */
     private void updateComposerVisibility() {
-        boolean canComment = createCommentParams != null && YoutubeSession.isLoggedIn();
-        composer.setVisibility(canComment ? View.VISIBLE : View.GONE);
+        boolean loggedIn = YoutubeSession.isLoggedIn();
+        boolean canComment = createCommentParams != null && loggedIn;
+        composer.setVisibility(canComment || replyTarget != null ? View.VISIBLE : View.GONE);
+        adapter.setRepliesAllowed(loggedIn);
     }
 
-    private void postComment() {
+    /**
+     * Envía lo escrito: como respuesta si hay un comentario seleccionado o como comentario nuevo si no.
+     */
+    private void sendInput() {
         String text = commentInput.getText().toString().trim();
-        if (text.isEmpty() || createCommentParams == null) return;
-        sendButton.setEnabled(false);
-        runningTasks.add(new PostCommentTask(createCommentParams, text).start());
+        if (text.isEmpty()) return;
+        if (replyTarget != null) {
+            sendButton.setEnabled(false);
+            runningTasks.add(new PostReplyTask(replyThreadParent, replyTarget.createReplyParams, text).start());
+        } else if (createCommentParams != null) {
+            sendButton.setEnabled(false);
+            runningTasks.add(new PostCommentTask(createCommentParams, text).start());
+        }
+    }
+
+    /**
+     * Prepara el campo de texto para responder a un comentario: muestra a quién se responde y abre el teclado.
+     */
+    private void enterReplyMode(CommentItem threadParent, CommentItem target) {
+        replyThreadParent = threadParent;
+        replyTarget = target;
+        String author = target.authorName == null ? "" : target.authorName;
+        replyTargetView.setText(context.getString(R.string.comments_replying_to, author));
+        replyBanner.setVisibility(View.VISIBLE);
+        composer.setVisibility(View.VISIBLE);
+        commentInput.setHint(R.string.comments_reply_hint);
+        commentInput.requestFocus();
+        InputMethodManager inputMethodManager = context.getSystemService(InputMethodManager.class);
+        if (inputMethodManager != null) inputMethodManager.showSoftInput(commentInput, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    /** Vuelve a escribir comentarios nuevos (oculta la barra "Respondiendo a…"). */
+    private void exitReplyMode() {
+        replyThreadParent = null;
+        replyTarget = null;
+        replyBanner.setVisibility(View.GONE);
+        commentInput.setHint(R.string.comments_add_hint);
+    }
+
+    /** Comentario de "Tú" que se muestra al publicar, sin esperar a recargar la lista. */
+    private CommentItem createOwnComment(String text, boolean isReply) {
+        CommentItem posted = new CommentItem();
+        posted.authorName = context.getString(R.string.comments_you);
+        posted.publishedText = context.getString(R.string.comments_now);
+        posted.text = text;
+        posted.isReply = isReply;
+        return posted;
     }
 
     private void hideKeyboard() {
@@ -229,11 +283,7 @@ public class CommentsPanelController {
             sendButton.setEnabled(true);
             commentInput.setText(null);
             hideKeyboard();
-            CommentItem posted = new CommentItem();
-            posted.authorName = context.getString(R.string.comments_you);
-            posted.publishedText = context.getString(R.string.comments_now);
-            posted.text = text;
-            adapter.prepend(posted);
+            adapter.prepend(createOwnComment(text, false));
             commentsList.scrollToPosition(0);
             messageView.setVisibility(View.GONE);
             Toast.makeText(context, R.string.comments_posted, Toast.LENGTH_SHORT).show();
@@ -247,17 +297,70 @@ public class CommentsPanelController {
         }
     }
 
+    private class PostReplyTask extends BackgroundTask<Void> {
+        private final CommentItem threadParent;
+        private final String params;
+        private final String text;
+
+        PostReplyTask(CommentItem threadParent, String params, String text) {
+            this.threadParent = threadParent;
+            this.params = params;
+            this.text = text;
+        }
+
+        @Override
+        protected Void runInBackground() throws Exception {
+            repository.postReply(params, text);
+            return null;
+        }
+
+        @Override
+        protected void onSucceeded(Void result) {
+            sendButton.setEnabled(true);
+            commentInput.setText(null);
+            hideKeyboard();
+            exitReplyMode();
+            updateComposerVisibility();
+            CommentItem posted = createOwnComment(text, true);
+            adapter.insertReply(threadParent, posted);
+            int position = adapter.positionOf(posted);
+            if (position >= 0) commentsList.scrollToPosition(position);
+            Toast.makeText(context, R.string.comments_reply_posted, Toast.LENGTH_SHORT).show();
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            // El texto se conserva para poder reintentar
+            sendButton.setEnabled(true);
+            Toast.makeText(context, context.getString(R.string.comments_post_failed, error.getMessage()),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private class RepliesLoader implements CommentsAdapter.RepliesActions {
         @Override
         public void onLoadReplies(CommentItem parent, String continuationToken) {
             runningTasks.add(new RepliesTask(parent, continuationToken).start());
+        }
+
+        @Override
+        public void onReplyRequested(CommentItem threadParent, CommentItem target) {
+            enterReplyMode(threadParent, target);
         }
     }
 
     private class SendClickListener implements View.OnClickListener {
         @Override
         public void onClick(View view) {
-            postComment();
+            sendInput();
+        }
+    }
+
+    private class CancelReplyClickListener implements View.OnClickListener {
+        @Override
+        public void onClick(View view) {
+            exitReplyMode();
+            updateComposerVisibility();
         }
     }
 

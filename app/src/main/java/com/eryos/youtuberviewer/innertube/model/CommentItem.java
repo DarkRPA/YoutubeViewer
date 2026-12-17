@@ -18,6 +18,8 @@ public class CommentItem {
     public boolean isCreator;
     /** Token para pedir las respuestas de este comentario, o null si no tiene. */
     public String repliesContinuationToken;
+    /** Parámetro para responder a este comentario (solo con sesión) o null si no se puede. */
+    public String createReplyParams;
     /** true si es una respuesta a otro comentario (se muestra sangrada). */
     public boolean isReply;
 }
