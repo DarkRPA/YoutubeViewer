@@ -37,6 +37,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric necesita los recursos de la app para las capturas de los minijuegos
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         jniLibs {
             // youtubedl-android necesita que las librerías nativas se extraigan al disco
@@ -85,4 +92,23 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Solo para las capturas de los minijuegos (MiniGameScreenshotTest, opcional)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}
+
+// Opcional para entornos aislados (como el sandbox del agente): HOME alternativo para la caché de Robolectric y
+// reenvío del proxy de Gradle a la JVM de los tests (Robolectric descarga allí su android-all la primera vez).
+tasks.withType<Test>().configureEach {
+    val alternativeTestHome = System.getenv("TEST_JVM_USER_HOME")
+    if (alternativeTestHome != null) {
+        systemProperty("user.home", alternativeTestHome)
+        systemProperty("java.io.tmpdir", System.getProperty("java.io.tmpdir"))
+    }
+    for (proxyProperty in listOf("https.proxyHost", "https.proxyPort", "https.proxyUser", "https.proxyPassword",
+            "http.proxyHost", "http.proxyPort", "http.proxyUser", "http.proxyPassword", "jdk.http.auth.tunneling.disabledSchemes")) {
+        val value = System.getProperty(proxyProperty)
+        if (value != null) systemProperty(proxyProperty, value)
+    }
+    val screenshots = System.getenv("MINIGAME_SCREENSHOTS")
+    if (screenshots != null) environment("MINIGAME_SCREENSHOTS", screenshots)
 }

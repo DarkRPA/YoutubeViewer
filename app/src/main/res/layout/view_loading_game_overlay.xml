@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.eryos.youtuberviewer.ui.game.AdSmashGameView
+    <com.eryos.youtuberviewer.ui.game.MiniGameHostView
         android:id="@+id/loading_game_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />

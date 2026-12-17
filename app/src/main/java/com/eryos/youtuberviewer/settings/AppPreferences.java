@@ -17,6 +17,7 @@ public class AppPreferences {
 
     public static final String KEY_HIDE_SHORTS = "hide_shorts";
     public static final String KEY_GAME_SOUNDS_ENABLED = "game_sounds_enabled";
+    public static final String KEY_MINIGAME_CHOICE = "minigame_choice";
     public static final String KEY_CONNECTION_MODE = "connection_mode";
     public static final String KEY_PLAYBACK_METHOD = "playback_method";
     public static final String KEY_SHORTS_PRELOAD_COUNT = "shorts_preload_count";
@@ -115,6 +116,13 @@ public class AppPreferences {
     /**
      * @return true si el minijuego debe reproducir efectos de sonido
      */
+    /**
+     * @return Minijuego elegido en Ajustes: "random" (al azar, por defecto) o el id de un juego del catálogo
+     */
+    public String getMinigameChoice() {
+        return preferences.getString(KEY_MINIGAME_CHOICE, "random");
+    }
+
     public boolean areGameSoundsEnabled() {
         return preferences.getBoolean(KEY_GAME_SOUNDS_ENABLED, true);
     }

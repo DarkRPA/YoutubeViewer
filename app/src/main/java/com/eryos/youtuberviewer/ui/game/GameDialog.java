@@ -20,7 +20,7 @@ public class GameDialog extends Dialog {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        setContentView(new AdSmashGameView(getContext()), new ViewGroup.LayoutParams(
+        setContentView(new MiniGameHostView(getContext()), new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 }

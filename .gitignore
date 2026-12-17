@@ -17,3 +17,4 @@ keystore.properties
 .DS_Store
 .gradle-user/
 .android-user/
+.robolectric-home/

@@ -52,10 +52,17 @@
             app:key="shorts_preload_count"
             app:title="Shorts precargados"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="random"
+            app:entries="@array/minigame_choice_entries"
+            app:entryValues="@array/minigame_choice_values"
+            app:key="minigame_choice"
+            app:title="Minijuego de la pantalla de carga"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="game_sounds_enabled"
-            app:summary="Efectos de sonido del minijuego «Caza-anuncios»"
+            app:summary="Efectos de sonido de los minijuegos"
             app:title="Sonidos del minijuego" />
     </PreferenceCategory>
 

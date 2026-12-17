@@ -6,6 +6,7 @@ import android.media.SoundPool;
 
 import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.settings.AppPreferences;
+import com.eryos.youtuberviewer.ui.game.core.GameEvent;
 
 /**
  * Efectos de sonido del minijuego (generados con {@code tools/generate_game_sounds.py}).
@@ -46,20 +47,20 @@ public class GameSoundPlayer {
      * @param event Suceso
      * @param comboMultiplier Combo actual: el "pop" suena más agudo cuanto mayor es
      */
-    public void play(AdSmashGame.Event event, int comboMultiplier) {
+    public void play(GameEvent event, int comboMultiplier) {
         if (!preferences.areGameSoundsEnabled()) return;
-        if (event == AdSmashGame.Event.SMASH) {
+        if (event == GameEvent.POSITIVE || event == GameEvent.TONE) {
             float pitch = Math.min(2f, 1f + (comboMultiplier - 1) * 0.12f);
             soundPool.play(popSound, 0.8f, 0.8f, 1, 0, pitch);
-        } else if (event == AdSmashGame.Event.BONUS) {
+        } else if (event == GameEvent.BONUS) {
             soundPool.play(bonusSound, 0.9f, 0.9f, 1, 0, 1f);
-        } else if (event == AdSmashGame.Event.LIFE_LOST) {
+        } else if (event == GameEvent.NEGATIVE) {
             soundPool.play(badSound, 0.9f, 0.9f, 2, 0, 1f);
-        } else if (event == AdSmashGame.Event.ERRATIC_STARTED) {
+        } else if (event == GameEvent.SPECIAL) {
             soundPool.play(glitchSound, 0.9f, 0.9f, 2, 0, 1f);
-        } else if (event == AdSmashGame.Event.LIFE_GAINED) {
+        } else if (event == GameEvent.LIFE_GAINED) {
             soundPool.play(lifeSound, 0.9f, 0.9f, 1, 0, 1f);
-        } else if (event == AdSmashGame.Event.GAME_OVER) {
+        } else if (event == GameEvent.GAME_OVER) {
             soundPool.play(loseSound, 0.8f, 0.8f, 3, 0, 1f);
             soundPool.play(gameOverSound, 0.9f, 0.9f, 3, 0, 1f);
         }

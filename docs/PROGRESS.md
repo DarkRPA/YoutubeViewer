@@ -459,3 +459,73 @@ secciones Búsqueda/Suscripciones/Descargas y ajuste para ocultar Shorts. Plan e
   "Suscrito" tonal). `WatchActivity.onSubscribeButtonClicked`: sin sesión → Toast; anular → diálogo de confirmación;
   cambio optimista con `SubscriptionTask`, que lo deshace si YouTube falla.
 - PENDIENTE: confirmar en el móvil con cuenta. Botón solo en la pantalla de vídeo (no en Shorts).
+
+### v2-24 — Marco de minijuegos, selector y ajuste (HECHO)
+- Paquete `ui/game/core/`, sin dependencias de Android en la lógica (testeable en la JVM):
+  - `MiniGame`: `setArea`, `start`, `update(delta)` y `onPointerDown/Move/Up`. Además: puntos, fin, partículas,
+    eventos, vidas, tiempo y combo.
+  - `TimedMiniGame`: partidas contra reloj, con `penalize(ms)`.
+  - `GameEvent`: POSITIVE, BONUS, NEGATIVE, LIFE_GAINED, SPECIAL, TONE y GAME_OVER. `GameSoundPlayer.play(event, combo)`
+    los traduce a sonidos.
+  - `ParticleSystem`, `GamePalette`, `GameRect`, `MiniGameRenderer` y `GamePainter`. `GamePainter` dibuja bloques con
+    brillo, bolas, texto, arcos y botones con un estilo común.
+- `MiniGameHostView` sustituye a `AdSmashGameView` (borrado):
+  - Pantallas: presentación (nombre, cómo se juega, "Otro juego"), partida con marcador (puntos, récord, barra de
+    tiempo, corazones) y fin (top 5 por juego, "Repetir"/"Otro juego").
+  - Temblor y destello rojo en los fallos.
+  - Récords en las SharedPreferences "minigame" con la clave `high_scores_<id>`. Ad Smash conserva
+    `ad_smash_high_scores` y se migra el récord antiguo.
+- `MiniGameCatalog`: 17 definiciones, cuyo orden es el de `arrays.xml`. Lo comprueba `MiniGameCatalogTest`.
+  `MiniGameRenderers` hace la correspondencia juego → renderer.
+- `MiniGameSelector`: con el ajuste en "random" elige al azar sin repetir el último (`last_game_id`); si no, juega el
+  fijado.
+- Ajuste: `ListPreference` `minigame_choice` ("Aleatorio" + 17 juegos), leído con `AppPreferences.getMinigameChoice()`.
+
+### v2-25 — 16 minijuegos nuevos inspirados en Playus (HECHO)
+Lista de origen: playustrucos.me/juegos.html. La mecánica está inspirada en esos juegos; los nombres y el arte son
+propios. Cada juego tiene `XxxGame` (lógica) y `XxxRenderer` en `ui/game/games/`:
+
+| id | Nombre | Mecánica |
+|---|---|---|
+| tower | Torre | Soltar bloques que van y vienen; lo que sobresale se recorta. |
+| flap | Aleteo | Tocar para volar entre columnas. |
+| bounce | Rebote | Arrastrar la pelota para que bote en la línea roja (cadena 1, 2, 3…); 3 botes fuera y se acaba. |
+| slicer | Cortes | Deslizar para cortar cubos; los negros quitan vida. 60 s y 3 vidas. |
+| zigzag | Zigzag | Tocar para cambiar de dirección y seguir el camino. |
+| knives | Cuchillos | Clavar cuchillos en un tronco que gira; niveles con giros distintos. |
+| snake | Serpiente | La serpiente clásica, girando con gestos. |
+| keys | Teclas | Tocar las teclas oscuras que bajan; tocar una vacía o dejar escapar una acaba la partida. |
+| keepup | Toques | Mantener la pelota en el aire tocándola. |
+| react | Reflejos | 5 rondas: tocar cuando el círculo se ponga verde (700 − ms puntos). |
+| maths | Cálculo rápido | ¿Operación correcta? Sí/No; 60 s; un fallo resta 3 s. |
+| colormem | Memoria de colores | Repetir la secuencia de 4 colores; 5 s como máximo entre toques. |
+| colorreflex | Reflejo de color | Tocar el color que dice la palabra, no el de la tinta; 60 s; un fallo resta 2 s. |
+| count | Cuenta | 10 rondas: contar los círculos morados (con dorados que despistan); 6 s para responder. |
+| pairs | Parejas | Encontrar parejas de cartas; 60 s; al completar el tablero se reparte otro. |
+| ontime | Al centro | Tocar con la aguja en la zona; 3 vidas; dejar pasar la zona 3 veces quita una vida. |
+
+Ninguna partida se queda esperando sin fin, salvo Torre: allí el bloque sigue moviéndose hasta que se toca, como en el
+original. Tests de lógica en `app/src/test/.../ui/game/games/<Juego>Test.java`, con `GameTestSupport` (área de
+1000×1000 y fotogramas de 16 ms). Los ganchos de test son package-private.
+
+### v2-26 — Revisión visual con capturas en Robolectric (HECHO)
+- Este equipo no tiene `/dev/kvm`, así que no se puede usar el emulador. Los juegos se dibujan con Robolectric
+  (`@GraphicsMode(NATIVE)`) y unos bots los juegan.
+- Test: `MiniGameScreenshotTest` y bots en `MiniGameBot`. Solo se ejecuta con la variable de entorno:
+  `MINIGAME_SCREENSHOTS=1 [MINIGAME_SCREENSHOTS_ONLY=id1,id2] gradle :app:testDebugUnitTest --tests '*MiniGameScreenshotTest*'`
+  → `app/build/minigame-screenshots/<id>_{0_intro_16x9,1_intro_landscape,2_intro_square,3_playing,4_game_over}.png`.
+  El sufijo `_TIMEOUT` indica que la partida no acabó en 75 s. Antes de cada pasada hay que vaciar la carpeta: los
+  PNG antiguos no se borran solos.
+- Requisitos del entorno:
+  - Variable `TEST_JVM_USER_HOME=$PWD/.robolectric-home`. `build.gradle.kts` la convierte en `user.home` y
+    `java.io.tmpdir` de la JVM de test.
+  - El jar `android-all-instrumented-15-robolectric-12650502-i7` se descargó a mano (con curl) en
+    `.robolectric-home/.m2/repository/...`, porque el proxy devuelve 407 a la descarga de Robolectric.
+  - `.robolectric-home/` está en `.gitignore`.
+- Correcciones salidas de la revisión:
+  - Transparencia heredada en los degradados.
+  - Pausa entre niveles de Cuchillos: no avanzaba de nivel y dejaba la pantalla vacía; ahora el tronco se rompe en
+    trozos y aparece "¡Nivel N superado!".
+  - Las vidas y el tiempo se solapaban en el marcador.
+  - Se añadieron tiempos límite a Memoria de colores, Cuenta y Al centro.
+- PENDIENTE: probar en el móvil la sensación de juego (velocidad, tamaño de los toques).

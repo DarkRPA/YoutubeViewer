@@ -28,7 +28,7 @@ public class LoadingGameOverlay extends FrameLayout {
         void onOverlayClosed();
     }
 
-    private final AdSmashGameView gameView;
+    private final MiniGameHostView gameView;
     private Listener listener;
     private final TextView statusText;
     private final View statusProgress;
@@ -48,6 +48,8 @@ public class LoadingGameOverlay extends FrameLayout {
         continueButton = findViewById(R.id.loading_game_continue);
         continueButton.setOnClickListener(new ContinueClickListener());
         gameView.setGameStartListener(new ForwardGameStart());
+        // El juego no debe quedar debajo de la píldora de estado inferior
+        gameView.setBottomInset(64 * getResources().getDisplayMetrics().density);
     }
 
     public void setListener(Listener listener) {
@@ -113,7 +115,7 @@ public class LoadingGameOverlay extends FrameLayout {
         }
     }
 
-    private class ForwardGameStart implements AdSmashGameView.GameStartListener {
+    private class ForwardGameStart implements MiniGameHostView.GameStartListener {
         @Override
         public void onGameStarted() {
             if (listener != null) listener.onGameStarted();

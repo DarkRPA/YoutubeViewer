@@ -89,4 +89,44 @@
         <item>stable</item>
         <item>nightly</item>
     </string-array>
+    <string-array name="minigame_choice_entries">
+        <item>Aleatorio (cambia en cada carga)</item>
+        <item>Caza-anuncios</item>
+        <item>Torre</item>
+        <item>Aleteo</item>
+        <item>Rebote</item>
+        <item>Cortes</item>
+        <item>Zigzag</item>
+        <item>Cuchillos</item>
+        <item>Serpiente</item>
+        <item>Teclas</item>
+        <item>Toques</item>
+        <item>Reflejos</item>
+        <item>Cálculo rápido</item>
+        <item>Memoria de colores</item>
+        <item>Reflejo de color</item>
+        <item>Cuenta</item>
+        <item>Parejas</item>
+        <item>Al centro</item>
+    </string-array>
+    <string-array name="minigame_choice_values">
+        <item>random</item>
+        <item>adsmash</item>
+        <item>tower</item>
+        <item>flap</item>
+        <item>bounce</item>
+        <item>slicer</item>
+        <item>zigzag</item>
+        <item>knives</item>
+        <item>snake</item>
+        <item>keys</item>
+        <item>keepup</item>
+        <item>react</item>
+        <item>maths</item>
+        <item>colormem</item>
+        <item>colorreflex</item>
+        <item>count</item>
+        <item>pairs</item>
+        <item>ontime</item>
+    </string-array>
 </resources>
