@@ -574,3 +574,19 @@ Paquete `offline/`:
 - Tests: `OfflineCachePolicyTest`, `OfflineCandidateSelectorTest`, `OfflineCacheStoreTest`.
 - PENDIENTE: probar en el móvil con Wi-Fi (que se descarguen vídeos, la notificación y el espacio) y en modo avión
   (feed guardado, aviso y vuelta automática).
+
+### v2-28 — Modo sin conexión: descarga en segundo plano opcional (HECHO, sin probar en el móvil)
+- Ajuste `offline_background_download`, "Descargar también en segundo plano": desactivado por defecto y dependiente
+  de `offline_mode_enabled`.
+- Al salir de la app (`OfflineModeScheduler.onAppBackground`), si está activo, se encola la cadena única
+  `offline-cache-background` (KEEP). Empieza cuando tocaba la siguiente descarga (`next_download_at`).
+- Cada worker de la cadena (dato de entrada `background_chain`) programa al terminar el siguiente con
+  `scheduleNextBackgroundDownload`: espera de 5-10 min al azar y `APPEND_OR_REPLACE`, que lo añade detrás de sí
+  mismo para no cancelarse.
+- Con la app abierta la cadena se detiene (el worker sale sin reprogramar) y manda el temporizador de primer plano.
+- Un `ReentrantLock` estático en `OfflineCacheWorker` evita dos descargas simultáneas.
+- Al desactivar el ajuste se cancela la cadena; al desactivar el modo, todo.
+- Limitaciones de Android:
+  - En reposo (Doze) las descargas pueden espaciarse más de 10 min.
+  - Desde Android 12 puede no permitirse pasar a primer plano desde segundo plano. En ese caso la descarga sigue sin
+    notificación, pero el sistema la corta a los 10 min y se prueba otro vídeo en la siguiente vuelta.

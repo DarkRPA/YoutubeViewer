@@ -70,8 +70,14 @@
         <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="offline_mode_enabled"
-            app:summary="Con Wi-Fi y la app abierta guarda un vídeo al azar en 480p cada 5-10 minutos (máximo 150; cada uno se borra a los 30 días). Sin conexión, el Inicio muestra esos vídeos."
+            app:summary="Con Wi-Fi y con la app abierta guarda un vídeo al azar en 480p cada 5-10 minutos (máximo 150; cada uno se borra a los 30 días). Sin conexión, el Inicio muestra esos vídeos."
             app:title="Modo sin conexión" />
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:dependency="offline_mode_enabled"
+            app:key="offline_background_download"
+            app:summary="Sigue guardando vídeos con la app cerrada (solo con Wi-Fi y batería suficiente). Android puede espaciar las descargas cuando el móvil está en reposo."
+            app:title="Descargar también en segundo plano" />
         <Preference
             app:key="offline_cache_status"
             app:title="Vídeos guardados" />

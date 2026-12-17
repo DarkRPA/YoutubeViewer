@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Random;
+import java.util.concurrent.locks.ReentrantLock;
 
 import okhttp3.Request;
 import okhttp3.Response;
@@ -37,11 +38,17 @@ import okhttp3.ResponseBody;
 /**
  * Guarda un vídeo al azar en 480p en la caché del modo sin conexión: limpia lo caducado, elige el vídeo, lo
  * descarga con yt-dlp (vídeo + audio unidos con ffmpeg), hace sitio si la caché está llena y lo registra con su
- * miniatura. Lo encola {@link OfflineModeScheduler} cada 5-10 minutos, solo con Wi-Fi.
+ * miniatura. Lo encola {@link OfflineModeScheduler} cada 5-10 minutos, solo con Wi-Fi: con la app abierta, o
+ * como cadena en segundo plano si el usuario lo ha activado (cada ejecución de la cadena programa la siguiente).
+ * Un cerrojo impide que dos descargas (la de primer plano y la de la cadena) coincidan.
  *
  * Los errores no se reintentan: la siguiente vuelta del planificador ya probará con otro vídeo.
  */
 public class OfflineCacheWorker extends Worker {
+
+    /** Dato de entrada: true si el trabajo pertenece a la cadena de segundo plano. */
+    public static final String KEY_BACKGROUND_CHAIN = "background_chain";
+    private static final ReentrantLock DOWNLOAD_LOCK = new ReentrantLock();
 
     private static final String TAG = "OfflineCacheWorker";
     private static final String PROCESS_ID = "offline-cache-download";
@@ -62,10 +69,33 @@ public class OfflineCacheWorker extends Worker {
     @Override
     public Result doWork() {
         Context context = getApplicationContext();
-        if (!new AppPreferences(context).isOfflineModeEnabled()) return Result.success();
-        // La tarea pudo quedarse esperando al Wi-Fi: si entretanto se cerró la app, no se descarga nada
-        if (!OfflineModeScheduler.isAppInForeground()) return Result.success();
+        AppPreferences preferences = new AppPreferences(context);
+        if (!preferences.isOfflineModeEnabled()) return Result.success();
+        boolean backgroundChain = getInputData().getBoolean(KEY_BACKGROUND_CHAIN, false);
+        boolean appInForeground = OfflineModeScheduler.isAppInForeground();
+        boolean backgroundAllowed = preferences.isOfflineBackgroundDownloadEnabled();
 
+        // Con la app abierta manda el temporizador de primer plano: la cadena se detiene hasta que se vuelva a salir
+        if (backgroundChain && (appInForeground || !backgroundAllowed)) return Result.success();
+        // Una descarga de primer plano que esperaba al Wi-Fi solo sigue con la app cerrada si se permite
+        if (!backgroundChain && !appInForeground && !backgroundAllowed) return Result.success();
+
+        if (!DOWNLOAD_LOCK.tryLock()) {
+            if (backgroundChain) OfflineModeScheduler.scheduleNextBackgroundDownload(context);
+            return Result.success();
+        }
+        try {
+            return downloadOneVideo(context);
+        } finally {
+            DOWNLOAD_LOCK.unlock();
+            if (backgroundChain && !isStopped() && !OfflineModeScheduler.isAppInForeground()) {
+                OfflineModeScheduler.scheduleNextBackgroundDownload(context);
+            }
+        }
+    }
+
+    /** Limpia la caché y guarda un vídeo nuevo (si hay sitio en el dispositivo y se encuentra alguno). */
+    private Result downloadOneVideo(Context context) {
         OfflineCacheStore store = OfflineCacheStore.getInstance(context);
         store.applyPolicy(System.currentTimeMillis(), 0);
         File workingDirectory = new File(context.getCacheDir(), WORKING_DIRECTORY);
