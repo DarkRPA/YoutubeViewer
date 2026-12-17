@@ -17,7 +17,6 @@ import androidx.work.WorkerParameters;
 
 import com.eryos.youtuberviewer.browser.YoutubeUrls;
 import com.eryos.youtuberviewer.extractor.HardwareCodecSupport;
-import com.eryos.youtuberviewer.extractor.VideoCodecFamily;
 import com.eryos.youtuberviewer.extractor.YtDlpRuntime;
 import com.eryos.youtuberviewer.extractor.YtDlpStreamExtractor;
 import com.eryos.youtuberviewer.settings.AppPreferences;
@@ -27,7 +26,6 @@ import com.yausername.youtubedl_android.YoutubeDLRequest;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Set;
 
 import kotlin.Unit;
 import kotlin.jvm.functions.Function3;
@@ -105,24 +103,13 @@ public class VideoDownloadWorker extends Worker {
         AppPreferences preferences = new AppPreferences(getApplicationContext());
         YoutubeDLRequest request = new YoutubeDLRequest(YoutubeUrls.buildWatchUrl(videoId));
         request.addOption("-f", "bv*+ba/b");
-        request.addOption("-S", "res:" + preferences.getMaxVideoHeight() + ",fps,vcodec:" + bestDownloadCodecSortValue() + ",br");
+        request.addOption("-S", "res:" + preferences.getMaxVideoHeight() + ",fps,vcodec:" + HardwareCodecSupport.getYtDlpCodecSortValue() + ",br");
         request.addOption("--merge-output-format", "mp4/mkv");
         request.addOption("--no-playlist");
         request.addOption("--no-mtime");
         request.addOption("-o", new File(workingDirectory, "%(title).150B [%(id)s].%(ext)s").getAbsolutePath());
         new YtDlpStreamExtractor(getApplicationContext()).appendCookiesIfEnabled(request);
         return request;
-    }
-
-    /**
-     * Valor del criterio {@code vcodec} de {@code -S}: yt-dlp prefiere ese códec o cualquiera "peor",
-     * así que se indica el mejor que el dispositivo puede reproducir con fluidez.
-     */
-    private String bestDownloadCodecSortValue() {
-        Set<VideoCodecFamily> playableCodecs = HardwareCodecSupport.getPlayableCodecs();
-        if (playableCodecs.contains(VideoCodecFamily.AV1)) return "av01";
-        if (playableCodecs.contains(VideoCodecFamily.VP9)) return "vp9";
-        return "h264";
     }
 
     private String processId() {

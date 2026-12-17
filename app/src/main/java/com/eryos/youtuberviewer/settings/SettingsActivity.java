@@ -58,6 +58,9 @@ public class SettingsActivity extends AppCompatActivity {
         private static final String KEY_ADBLOCK_STATUS = "adblock_status";
         private static final String KEY_YTDLP_STATUS = "ytdlp_status";
         private static final String KEY_UPDATE_NOW = "update_now";
+        private static final String KEY_OFFLINE_CACHE_STATUS = "offline_cache_status";
+
+        private OfflineCachePreferenceController offlineCacheController;
 
         @Override
         public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
@@ -71,6 +74,11 @@ public class SettingsActivity extends AppCompatActivity {
             Preference updateNowPreference = findPreference(KEY_UPDATE_NOW);
             if (updateNowPreference != null) updateNowPreference.setOnPreferenceClickListener(new UpdateNowClickListener());
 
+            Preference offlineCachePreference = findPreference(KEY_OFFLINE_CACHE_STATUS);
+            if (offlineCachePreference != null) {
+                offlineCacheController = new OfflineCachePreferenceController(requireContext(), offlineCachePreference);
+            }
+
             WorkManager.getInstance(requireContext())
                     .getWorkInfosByTagLiveData(UpdateScheduler.MANUAL_UPDATE_TAG)
                     .observe(this, new ManualUpdateObserver());
@@ -80,6 +88,7 @@ public class SettingsActivity extends AppCompatActivity {
         public void onResume() {
             super.onResume();
             refreshUpdateStatus();
+            if (offlineCacheController != null) offlineCacheController.refresh();
         }
 
         /**

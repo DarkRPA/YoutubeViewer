@@ -1,6 +1,8 @@
 package com.eryos.youtuberviewer.ui.feed;
 
+import android.content.Context;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -21,12 +23,18 @@ import com.eryos.youtuberviewer.R;
 import com.eryos.youtuberviewer.innertube.YoutubeRepository;
 import com.eryos.youtuberviewer.innertube.model.FeedPage;
 import com.eryos.youtuberviewer.innertube.model.VideoItem;
+import com.eryos.youtuberviewer.offline.ConnectivityStatus;
+import com.eryos.youtuberviewer.offline.NetworkReturnWatcher;
+import com.eryos.youtuberviewer.offline.OfflineFeedItems;
+import com.eryos.youtuberviewer.settings.AppPreferences;
+import com.eryos.youtuberviewer.ui.downloads.OfflinePlayerActivity;
 import com.eryos.youtuberviewer.session.YoutubeSession;
 import com.eryos.youtuberviewer.ui.BackgroundTask;
 import com.eryos.youtuberviewer.ui.MainActivity;
 import com.eryos.youtuberviewer.ui.ReloadableContent;
 import com.eryos.youtuberviewer.ui.VideoNavigator;
 
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
@@ -57,6 +65,10 @@ public class FeedFragment extends Fragment implements ReloadableContent {
     private TextView messageTitle;
     private TextView messageBody;
     private Button messageAction;
+    private View offlineBanner;
+    private TextView offlineBannerText;
+    private NetworkReturnWatcher networkReturnWatcher;
+    private BackgroundTask<List<VideoItem>> offlineTask;
 
     private BackgroundTask<FeedPage> runningTask;
     private String continuationToken;
@@ -97,6 +109,9 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         messageTitle = root.findViewById(R.id.feed_message_title);
         messageBody = root.findViewById(R.id.feed_message_body);
         messageAction = root.findViewById(R.id.feed_message_action);
+        offlineBanner = root.findViewById(R.id.feed_offline_banner);
+        offlineBannerText = root.findViewById(R.id.feed_offline_banner_text);
+        networkReturnWatcher = new NetworkReturnWatcher(requireContext(), new ConnectionRestoredListener());
 
         configureSwipeRefresh();
         configureList();
@@ -112,6 +127,8 @@ public class FeedFragment extends Fragment implements ReloadableContent {
     @Override
     public void onDestroyView() {
         cancelRunningTask();
+        networkReturnWatcher.stop();
+        if (offlineTask != null) offlineTask.cancel();
         super.onDestroyView();
     }
 
@@ -163,6 +180,14 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         continuationToken = null;
         messagePanel.setVisibility(View.GONE);
 
+        // Sin conexión no se intenta cargar de YouTube: se muestran los vídeos guardados (o se explica por qué no)
+        if (!ConnectivityStatus.isOnline(requireContext())) {
+            showOfflineContent();
+            return;
+        }
+        hideOfflineBanner();
+        networkReturnWatcher.stop();
+
         if (requiresLogin() && !YoutubeSession.isLoggedIn()) {
             swipeRefresh.setRefreshing(false);
             skeletonPulse.stop();
@@ -208,11 +233,70 @@ public class FeedFragment extends Fragment implements ReloadableContent {
     }
 
     private void showLoadError(Exception error) {
+        // La conexión puede caerse durante la carga
+        if (!ConnectivityStatus.isOnline(requireContext())) {
+            showOfflineContent();
+            return;
+        }
         swipeRefresh.setRefreshing(false);
         skeletonPulse.stop();
         if (contentLoaded && adapter.getItemCount() > 0) return;
         showMessage(R.drawable.ic_info, getString(R.string.feed_error_title), String.valueOf(error.getMessage()),
                 getString(R.string.feed_retry), new RetryClickListener());
+    }
+
+    // ---------------------------------------------------------------- Modo sin conexión
+
+    /**
+     * Sin conexión: con el modo sin conexión activado y en Inicio o Suscripciones se muestran los vídeos guardados;
+     * en otro caso, un aviso. En ambos casos se vuelve a cargar solo en cuanto regrese la conexión.
+     */
+    private void showOfflineContent() {
+        networkReturnWatcher.start();
+        boolean offlineFeedAvailable = feedType != FeedType.SEARCH && new AppPreferences(requireContext()).isOfflineModeEnabled();
+        if (!offlineFeedAvailable) {
+            showOfflineMessage(getString(R.string.offline_disabled_body));
+            return;
+        }
+        if (offlineTask != null) offlineTask.cancel();
+        offlineTask = new OfflineFeedTask().start();
+    }
+
+    private void showOfflineVideos(List<VideoItem> items) {
+        if (items.isEmpty()) {
+            showOfflineMessage(getString(R.string.offline_empty_body));
+            return;
+        }
+        swipeRefresh.setRefreshing(false);
+        skeletonPulse.stop();
+        messagePanel.setVisibility(View.GONE);
+        contentLoaded = true;
+        continuationToken = null;
+        adapter.setLoadingFooterVisible(false);
+        adapter.replaceAll(items);
+        feedList.scheduleLayoutAnimation();
+        feedList.scrollToPosition(0);
+        offlineBannerText.setText(getString(R.string.offline_banner, items.size()));
+        offlineBanner.setVisibility(View.VISIBLE);
+    }
+
+    private void showOfflineMessage(String body) {
+        swipeRefresh.setRefreshing(false);
+        skeletonPulse.stop();
+        hideOfflineBanner();
+        adapter.replaceAll(Collections.<VideoItem>emptyList());
+        contentLoaded = false;
+        showMessage(R.drawable.ic_info, getString(R.string.offline_empty_title), body,
+                getString(R.string.feed_retry), new RetryClickListener());
+    }
+
+    private void hideOfflineBanner() {
+        offlineBanner.setVisibility(View.GONE);
+    }
+
+    private void openOfflineVideo(VideoItem video) {
+        Uri videoUri = Uri.fromFile(new File(video.localVideoPath));
+        startActivity(OfflinePlayerActivity.createIntent(requireContext(), videoUri, video.title));
     }
 
     private void showLoginMessage() {
@@ -261,6 +345,40 @@ public class FeedFragment extends Fragment implements ReloadableContent {
         protected void onFailed(Exception error) {
             runningTask = null;
             showLoadError(error);
+        }
+    }
+
+    /** Lee los vídeos guardados (acceso a disco) fuera del hilo principal. */
+    private class OfflineFeedTask extends BackgroundTask<List<VideoItem>> {
+        private final Context applicationContext = requireContext().getApplicationContext();
+
+        @Override
+        protected List<VideoItem> runInBackground() {
+            return OfflineFeedItems.load(applicationContext);
+        }
+
+        @Override
+        protected void onSucceeded(List<VideoItem> items) {
+            offlineTask = null;
+            if (getView() == null) return;
+            showOfflineVideos(items);
+        }
+
+        @Override
+        protected void onFailed(Exception error) {
+            offlineTask = null;
+            if (getView() == null) return;
+            showOfflineMessage(getString(R.string.offline_empty_body));
+        }
+    }
+
+    /** Ha vuelto la conexión: se sale del modo sin conexión cargando el feed normal. */
+    private class ConnectionRestoredListener implements NetworkReturnWatcher.Listener {
+        @Override
+        public void onConnectionRestored() {
+            if (getView() == null) return;
+            hideOfflineBanner();
+            loadFirstPage(false);
         }
     }
 
@@ -333,6 +451,10 @@ public class FeedFragment extends Fragment implements ReloadableContent {
     private class FeedVideoClickListener implements VideoClickListener {
         @Override
         public void onVideoClicked(VideoItem video) {
+            if (video.localVideoPath != null) {
+                openOfflineVideo(video);
+                return;
+            }
             VideoNavigator.openVideo(requireContext(), video.videoId, video.title);
         }
 

@@ -529,3 +529,48 @@ original. Tests de lógica en `app/src/test/.../ui/game/games/<Juego>Test.java`,
   - Las vidas y el tiempo se solapaban en el marcador.
   - Se añadieron tiempos límite a Memoria de colores, Cuenta y Al centro.
 - PENDIENTE: probar en el móvil la sensación de juego (velocidad, tamaño de los toques).
+
+### v2-27 — Modo sin conexión (HECHO, sin probar en el móvil)
+Decisiones del usuario:
+- Desactivado por defecto.
+- Solo con Wi-Fi y solo mientras la app está abierta.
+- Hasta 150 vídeos de cualquier duración, sin tope de GB.
+- Con la caché llena se sustituye el más antiguo; cada vídeo caduca a los 30 días.
+
+Paquete `offline/`:
+- `OfflineModeScheduler` (instalado en `YoutuberViewerApplication`):
+  - Cuenta las actividades visibles para saber si la app está abierta. Mientras lo está y el ajuste
+    `offline_mode_enabled` está activo, encola cada 5-10 min al azar el trabajo único `offline-cache-download`
+    (`ExistingWorkPolicy.KEEP`, red `UNMETERED`, almacenamiento y batería no bajos).
+  - El momento de la siguiente descarga se guarda en las SharedPreferences `offline_mode_state`.
+  - Al activar el ajuste descarga uno enseguida; al desactivarlo cancela lo pendiente (los vídeos se quedan hasta
+    que caducan o se borran).
+- `OfflineCacheWorker`:
+  1. Sale sin hacer nada si el modo está desactivado o la app ya no está abierta (la tarea pudo esperar al Wi-Fi).
+  2. Limpia lo caducado y exige 1,5 GB libres en el dispositivo.
+  3. Elige el vídeo, pasa a primer plano con una notificación de importancia mínima (canal `offline_cache`) y lo
+     descarga con yt-dlp: `-f bv*[height<=480]+ba/b[height<=480]/wv*+ba/w -S res:480,vcodec:<mejor HW>`, unido
+     con ffmpeg en mp4/mkv.
+  4. Hace sitio, mueve el fichero a la caché y descarga la miniatura con OkHttp.
+  - Los errores devuelven `success`: no se reintenta, y la siguiente vuelta prueba otro vídeo.
+- `OfflineCandidateSource` y `OfflineCandidateSelector`: de dónde sale el vídeo.
+  - Con sesión: del Inicio (`loadFreshHomeFeed`).
+  - Sin sesión: de los relacionados de un vídeo ya guardado (la mitad de las veces) o de la búsqueda de un tema
+    general al azar.
+  - Se descartan Shorts, directos, vídeos sin duración y los ya guardados.
+- `OfflineCacheStore`: guarda en `files/offline_cache/{videos,thumbnails,index.json}`, con índice JSON (Gson)
+  escrito de forma atómica y métodos sincronizados. `OfflineCachePolicy` contiene las reglas (150, 30 días, 480p,
+  5-10 min), en Java puro.
+- Feed (`FeedFragment`):
+  - Si `ConnectivityStatus.isOnline` es falso (red sin `VALIDATED`), o la conexión cae durante la carga, Inicio y
+    Suscripciones muestran los vídeos guardados (`OfflineFeedItems`) con el aviso `feed_offline_banner` ("Sin
+    conexión · Mostrando N vídeos guardados…").
+  - Con el modo desactivado, o sin vídeos guardados, se muestra un mensaje explicativo.
+  - `NetworkReturnWatcher` recarga el feed normal en cuanto vuelve la conexión.
+  - Las tarjetas guardadas tienen `VideoItem.localVideoPath` y se abren en `OfflinePlayerActivity`.
+- Ajustes: categoría "Modo sin conexión", con el interruptor y "Vídeos guardados" (N de 150 · tamaño; al tocarlo
+  pide confirmación y los borra) mediante `OfflineCachePreferenceController`.
+- `HardwareCodecSupport.getYtDlpCodecSortValue()` lo comparten esta descarga y la de `VideoDownloadWorker`.
+- Tests: `OfflineCachePolicyTest`, `OfflineCandidateSelectorTest`, `OfflineCacheStoreTest`.
+- PENDIENTE: probar en el móvil con Wi-Fi (que se descarguen vídeos, la notificación y el espacio) y en modo avión
+  (feed guardado, aviso y vuelta automática).

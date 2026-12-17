@@ -25,6 +25,8 @@ public class VideoItem {
     public String shelfId;
     /** Título de la estantería ("Últimas noticias"...), o null. */
     public String shelfTitle;
+    /** Ruta del fichero guardado en la caché del modo sin conexión; null en los vídeos de YouTube. */
+    public String localVideoPath;
 
     /**
      * @return Texto secundario de la tarjeta: "Canal · vistas · fecha", omitiendo las partes desconocidas

@@ -57,4 +57,15 @@ public final class HardwareCodecSupport {
         String codecName = codecInfo.getName().toLowerCase(Locale.ROOT);
         return !codecName.startsWith("omx.google.") && !codecName.startsWith("c2.android.");
     }
+
+    /**
+     * Valor del criterio {@code vcodec} de {@code -S} de yt-dlp: prefiere ese códec o cualquiera "peor", así que se
+     * indica el más eficiente que el dispositivo reproduce con fluidez (AV1 y VP9 ocupan menos que H.264).
+     */
+    public static String getYtDlpCodecSortValue() {
+        Set<VideoCodecFamily> playableCodecs = getPlayableCodecs();
+        if (playableCodecs.contains(VideoCodecFamily.AV1)) return "av01";
+        if (playableCodecs.contains(VideoCodecFamily.VP9)) return "vp9";
+        return "h264";
+    }
 }

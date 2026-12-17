@@ -6,6 +6,7 @@ import android.os.Bundle;
 
 import com.eryos.youtuberviewer.player.PlaybackSession;
 import com.eryos.youtuberviewer.rules.RemoteRulesRepository;
+import com.eryos.youtuberviewer.offline.OfflineModeScheduler;
 import com.eryos.youtuberviewer.updates.UpdateScheduler;
 
 import java.util.concurrent.ExecutorService;
@@ -25,6 +26,7 @@ public class YoutuberViewerApplication extends Application {
         startupExecutor.execute(new AdBlockRulesLoadTask());
         UpdateScheduler.schedulePeriodicUpdates(this);
         registerActivityLifecycleCallbacks(new BackgroundPlaybackPauser());
+        OfflineModeScheduler.install(this);
     }
 
     /**
